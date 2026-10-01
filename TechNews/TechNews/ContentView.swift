@@ -6,13 +6,18 @@ import SwiftUI
 /// The most important stories come first unless Settings ask for one source after another.
 /// Stories that mention a muted word are left out. The window starts from the widgets' cache and
 /// downloads headlines again once they are older than the refresh interval chosen in Settings.
+/// Stories in the other language show their translation, with the original title under it
+/// (see `StoryTranslation`).
 struct ContentView: View {
     @AppStorage(NewsSettings.Key.mutedWords, store: AppGroup.defaults) private var mutedWords = ""
     @AppStorage(NewsSettings.Key.refreshInterval, store: AppGroup.defaults) private var refreshInterval = RefreshInterval.standard
     @AppStorage(NewsSettings.Key.storyOrder, store: AppGroup.defaults) private var storyOrder = StoryOrder.standard
+    @AppStorage(NewsSettings.Key.translatesStories, store: AppGroup.defaults) private var translatesStories = true
     @State private var category: NewsCategory = .all
     @State private var results: [NewsCategory: LoadedNews] = [:]
     @State private var loadingCategory: NewsCategory?
+    /// Translations of the stories shown so far, keyed by original text.
+    @State private var translations: [String: String] = [:]
     /// The category whose cards have played their entrance animation.
     @State private var revealedCategory: NewsCategory?
 
@@ -78,6 +83,9 @@ struct ContentView: View {
             try? await Task.sleep(for: .milliseconds(40))
             revealedCategory = category
         }
+        .task(id: TranslationJob(category: category, fetchedAt: results[category]?.fetchedAt, isOn: translatesStories)) {
+            await translateStories(of: category)
+        }
         .task {
             // Checked every minute rather than timed exactly, so the window also catches up after the Mac sleeps.
             while !Task.isCancelled {
@@ -95,7 +103,7 @@ struct ContentView: View {
     private var content: some View {
         if let current = results[category] {
             let words = NewsSettings.lines(mutedWords)
-            let stories = current.cards(in: storyOrder)
+            let stories = current.cards(in: storyOrder, translations: translatesStories ? translations : [:])
                 .filter { !$0.item.mentions(anyOf: words) }
             if current.items.isEmpty {
                 ContentUnavailableView {
@@ -134,13 +142,15 @@ struct ContentView: View {
         let isShown = revealedCategory == category
         let reservesSummary = stories.contains { $0.item.summary != nil }
         let reservesDetail = stories.contains { $0.item.detail != nil }
+        let reservesOriginal = stories.contains { $0.item.originalTitle != nil }
         return VStack(alignment: .leading, spacing: 26) {
             HeroCard(item: hero.item, showsSource: category.mixesSources, rank: rank(hero.index))
                 .modifier(Reveal(index: 0, isShown: isShown))
             LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { position, card in
                     StoryCard(item: card.item, showsSource: category.mixesSources, rank: rank(card.index),
-                              reservesSummary: reservesSummary, reservesDetail: reservesDetail)
+                              reservesSummary: reservesSummary, reservesDetail: reservesDetail,
+                              reservesOriginal: reservesOriginal)
                         .modifier(Reveal(index: position + 1, isShown: isShown))
                         .scrollTransition(.animated(.smooth)) { content, phase in
                             content
@@ -227,6 +237,28 @@ struct ContentView: View {
         WidgetReloader.refreshNow()
     }
 
+    /// Shows the stored translations of the category's stories at once, then translates the others a few at a
+    /// time, in the order the stories are shown, and stores them so the widgets don't translate them again.
+    private func translateStories(of category: NewsCategory) async {
+        guard translatesStories, let current = results[category] else { return }
+        let texts = current.cards(in: storyOrder).flatMap(\.item.translatableTexts)
+        translations.merge(TranslationStore.shared.translations(for: texts)) { $1 }
+        guard #available(macOS 26.4, *) else { return }
+        let missing = texts.filter {
+            translations[$0] == nil && TranslationText.needsTranslation($0, from: StoryTranslation.source)
+        }
+        guard !missing.isEmpty else { return }
+        let translator = StoryTranslator.intoAppLanguage()
+        for start in stride(from: 0, to: missing.count, by: 4) {
+            let batch = await translator.translate(Array(missing[start..<min(start + 4, missing.count)]))
+            withAnimation(.smooth) {
+                translations.merge(batch) { $1 }
+            }
+            _ = try? TranslationStore.shared.save(batch)
+            if Task.isCancelled { return }
+        }
+    }
+
     /// True once headlines are older than the refresh interval.
     private func isOutdated(_ news: LoadedNews) -> Bool {
         Date.now.timeIntervalSince(news.fetchedAt) >= refreshInterval.seconds
@@ -256,11 +288,21 @@ private struct LoadedNews {
     let failedSourceIDs: [String]
     let fetchedAt: Date
 
-    /// The stories as cards in `order`. Each card keeps its index in the downloaded list.
-    func cards(in order: StoryOrder) -> [Card] {
+    /// The stories as cards in `order`, showing the translations in `translations`. Each card keeps its index in
+    /// the downloaded list.
+    func cards(in order: StoryOrder, translations: [String: String] = [:]) -> [Card] {
         let indices = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return order.arrange(items, topStoryIDs: topStoryIDs).map { Card(index: indices[$0.id] ?? 0, item: $0) }
+        return order.arrange(items, topStoryIDs: topStoryIDs).map {
+            Card(index: indices[$0.id] ?? 0, item: $0.translated(using: translations))
+        }
     }
+}
+
+/// What the window translates: the stories of one download of a category, while translating is on.
+private struct TranslationJob: Equatable {
+    let category: NewsCategory
+    let fetchedAt: Date?
+    let isOn: Bool
 }
 
 private struct Card: Identifiable {

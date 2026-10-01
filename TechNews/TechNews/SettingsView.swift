@@ -2,6 +2,7 @@ import AppKit
 import NewsKit
 import ServiceManagement
 import SwiftUI
+import Translation
 
 /// The Settings window (⌘,). Settings the widget follows are stored in the App Group (see `NewsSettings`),
 /// and every change reloads the widgets.
@@ -192,6 +193,14 @@ private struct ContentSettings: View {
     var body: some View {
         Form {
             Section {
+                TranslationRows()
+            } header: {
+                Text("Translation")
+            } footer: {
+                Text("Titles and summaries are translated on this Mac by Apple's translation models, and nothing is sent anywhere. The TechNews window shows each original title under its translation. Machine translation can get names and nuance wrong. Applies to the widgets and the TechNews window.")
+                    .settingsFooter()
+            }
+            Section {
                 Picker("Story order", selection: $storyOrder) {
                     ForEach(StoryOrder.allCases) { order in
                         Text(order.title).tag(order)
@@ -247,6 +256,104 @@ private struct ContentSettings: View {
             }
             // In the sources' usual order, so the stored value doesn't depend on the order of the clicks.
             hiddenSources = NewsSource.all.map(\.id).filter(hidden.contains).joined(separator: "\n")
+        }
+    }
+}
+
+/// The switch for translating stories, with whether this Mac can translate them, and a way to download the
+/// languages when they are missing. Turning it off also deletes the stored translations.
+private struct TranslationRows: View {
+    @AppStorage(NewsSettings.Key.translatesStories, store: AppGroup.defaults) private var translatesStories = true
+    /// Nil while it is being checked.
+    @State private var availability: TranslationAvailability?
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { translatesStories && availability?.canTranslate != false },
+                             set: { translatesStories = $0 })) {
+            if StoryTranslation.target.languageCode == .chinese {
+                Text("Translate English stories into Chinese")
+            } else {
+                Text("Translate Chinese stories into English")
+            }
+            if let availability {
+                Text(availability.explanation)
+            }
+        }
+        .disabled(availability?.canTranslate == false)
+        .task {
+            availability = await TranslationAvailability.check()
+        }
+        .onChange(of: translatesStories) {
+            if !translatesStories {
+                TranslationStore.shared.removeAll()
+            }
+            WidgetReloader.reloadSoon()
+        }
+        if availability == .needsDownload {
+            if #available(macOS 26.4, *) {
+                LabeledContent {
+                    LanguageDownloadButton {
+                        availability = await TranslationAvailability.check()
+                        WidgetReloader.reloadSoon()
+                    }
+                } label: {
+                    Text("Download the languages")
+                    Text("macOS asks before it downloads them.")
+                }
+            }
+        }
+    }
+}
+
+/// Whether this Mac can translate stories into the app's language.
+private enum TranslationAvailability: Equatable {
+    case ready
+    case needsDownload
+    case unsupported
+    case needsNewerSystem
+
+    static func check() async -> TranslationAvailability {
+        guard #available(macOS 26.4, *) else { return .needsNewerSystem }
+        switch await StoryTranslator.readiness(from: StoryTranslation.source, to: StoryTranslation.target) {
+        case .ready: return .ready
+        case .needsDownload: return .needsDownload
+        case .unsupported: return .unsupported
+        }
+    }
+
+    var canTranslate: Bool {
+        self == .ready || self == .needsDownload
+    }
+
+    var explanation: LocalizedStringResource {
+        switch self {
+        case .ready: "Ready. Stories are translated on this Mac."
+        case .needsDownload: "The languages have to be downloaded first."
+        case .unsupported: "This Mac can't translate between these languages."
+        case .needsNewerSystem: "Requires macOS 26.4 or later."
+        }
+    }
+}
+
+/// Asks macOS to download the translation languages; macOS shows its own prompt and progress.
+@available(macOS 26.4, *)
+private struct LanguageDownloadButton: View {
+    let finished: () async -> Void
+    @State private var configuration: TranslationSession.Configuration?
+
+    var body: some View {
+        Button("Download…") {
+            if configuration == nil {
+                configuration = TranslationSession.Configuration(source: StoryTranslation.source,
+                                                                 target: StoryTranslation.target,
+                                                                 preferredStrategy: .highFidelity)
+            } else {
+                configuration?.invalidate()
+            }
+        }
+        .translationTask(configuration) { session in
+            try? await session.prepareTranslation()
+            await finished()
         }
     }
 }
@@ -374,6 +481,7 @@ private struct StorageSettings: View {
                     Text("Pictures")
                     Text("\(usage.thumbnailCount) thumbnails")
                 }
+                LabeledContent("Translations", value: Self.bytes(usage.translationBytes))
                 LabeledContent("Total") {
                     Text(Self.bytes(usage.totalBytes))
                         .fontWeight(.semibold)
@@ -382,7 +490,7 @@ private struct StorageSettings: View {
             } header: {
                 Text("Widget Cache")
             } footer: {
-                Text("The widgets keep the latest headlines and small pictures so they can show news right away. The cache stays under about 400 KB and deletes anything older than 3 days by itself.")
+                Text("The widgets keep the latest headlines, their translations and small pictures so they can show news right away. The cache stays under about 400 KB and deletes anything older than 3 days by itself.")
                     .settingsFooter()
             }
             Section {
@@ -391,7 +499,7 @@ private struct StorageSettings: View {
                         .disabled(usage.totalBytes == 0)
                 } label: {
                     Text("Clear the widget cache")
-                    Text("The widgets then download fresh headlines and pictures.")
+                    Text("The widgets then download fresh headlines and pictures, and translate them again.")
                 }
                 if clearFailed {
                     Text("Some files couldn't be deleted. Try again in a moment.")

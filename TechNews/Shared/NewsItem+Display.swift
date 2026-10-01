@@ -19,6 +19,13 @@ extension NewsItem {
         return source?.kind == .githubTrending ? .avatar : .photo
     }
 
+    /// The original title under a translated one; nil when the title isn't translated (a GitHub repository
+    /// name keeps its title while its description is translated).
+    var originalTitle: String? {
+        guard let original, original.title != title else { return nil }
+        return original.title
+    }
+
     /// "mubi.com" for a Hacker News link, used where the story has no picture.
     var domain: String? {
         guard let host = url.host else { return nil }

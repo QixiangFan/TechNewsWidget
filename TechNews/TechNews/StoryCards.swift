@@ -39,6 +39,13 @@ struct HeroCard: View {
                             .foregroundStyle(.white)
                             .lineLimit(3)
                             .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+                        if let originalTitle = item.originalTitle {
+                            Text(originalTitle)
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .lineLimit(2)
+                                .padding(.top, -4)
+                        }
                         if let summary = item.summary {
                             Text(summary)
                                 .font(.system(size: 15))
@@ -62,7 +69,8 @@ struct HeroCard: View {
     }
 }
 
-/// A card in the grid: picture, outlet, title, summary and, for Hacker News and GitHub, their stats.
+/// A card in the grid: picture, outlet, title (with the original under a translation), summary and,
+/// for Hacker News and GitHub, their stats.
 struct StoryCard: View {
     let item: NewsItem
     let showsSource: Bool
@@ -71,6 +79,8 @@ struct StoryCard: View {
     var reservesSummary = true
     /// Keeps room for the stats row (Hacker News, GitHub) for the same reason.
     var reservesDetail = false
+    /// Keeps room for the original title of a translation for the same reason.
+    var reservesOriginal = false
 
     @Environment(\.openURL) private var openURL
     @State private var isHovered = false
@@ -86,10 +96,14 @@ struct StoryCard: View {
                     .clipped()
                 VStack(alignment: .leading, spacing: 7) {
                     StoryKicker(item: item, showsSource: showsSource)
-                    Text(item.title)
-                        .font(.system(size: 15, weight: .semibold,
-                                      design: item.artwork == .avatar ? .monospaced : .default))
-                        .lineLimit(3, reservesSpace: true)
+                    // The hidden copy keeps the room of three title lines (and an original title), so cards in
+                    // a row line up while the original stays right under a short translation.
+                    ZStack(alignment: .topLeading) {
+                        CardTitle(title: " ", originalTitle: reservesOriginal ? " " : nil, design: titleDesign,
+                                  reservesSpace: true)
+                            .hidden()
+                        CardTitle(title: item.title, originalTitle: item.originalTitle, design: titleDesign)
+                    }
                     if item.summary != nil || reservesSummary {
                         // An empty string would collapse; a space keeps the reserved lines.
                         Text(item.summary ?? " ")
@@ -123,6 +137,32 @@ struct StoryCard: View {
         .onHover { isHovered = $0 }
         .animation(.spring(response: 0.35, dampingFraction: 0.78), value: isHovered)
         .contextMenu { StoryMenu(item: item) }
+    }
+
+    private var titleDesign: Font.Design {
+        item.artwork == .avatar ? .monospaced : .default
+    }
+}
+
+/// A card's title, with the original title under a translation.
+private struct CardTitle: View {
+    let title: String
+    let originalTitle: String?
+    let design: Font.Design
+    var reservesSpace = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold, design: design))
+                .lineLimit(3, reservesSpace: reservesSpace)
+            if let originalTitle {
+                Text(originalTitle)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+        }
     }
 }
 

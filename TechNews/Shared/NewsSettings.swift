@@ -16,6 +16,9 @@ nonisolated struct NewsSettings {
         static let refreshRequestedAt = "refreshRequestedAt"
         /// The main window's light or dark look (app only).
         static let appearance = "appearance"
+        /// Whether stories in the other language are shown translated (see `StoryTranslation`), in the widgets
+        /// and the window. On unless turned off.
+        static let translatesStories = "translatesStories"
     }
 
     var refreshInterval: RefreshInterval
@@ -23,6 +26,7 @@ nonisolated struct NewsSettings {
     var mutedWords: [String]
     var storyOrder: StoryOrder
     var refreshRequestedAt: Date?
+    var translatesStories: Bool
 
     static func load(from defaults: UserDefaults = AppGroup.defaults) -> NewsSettings {
         NewsSettings(
@@ -30,7 +34,8 @@ nonisolated struct NewsSettings {
             hiddenSourceIDs: Set(lines(defaults.string(forKey: Key.hiddenSources) ?? "")),
             mutedWords: lines(defaults.string(forKey: Key.mutedWords) ?? ""),
             storyOrder: defaults.string(forKey: Key.storyOrder).flatMap(StoryOrder.init) ?? .standard,
-            refreshRequestedAt: defaults.object(forKey: Key.refreshRequestedAt) as? Date
+            refreshRequestedAt: defaults.object(forKey: Key.refreshRequestedAt) as? Date,
+            translatesStories: defaults.object(forKey: Key.translatesStories) as? Bool ?? true
         )
     }
 

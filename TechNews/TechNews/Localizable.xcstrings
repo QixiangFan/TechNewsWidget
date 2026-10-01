@@ -189,6 +189,26 @@
         }
       }
     },
+    "Download the languages" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载语言"
+          }
+        }
+      }
+    },
+    "Download…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载…"
+          }
+        }
+      }
+    },
     "Each of these headlines mentions one of your muted words." : {
       "localizations" : {
         "zh-Hans" : {
@@ -309,6 +329,16 @@
         }
       }
     },
+    "macOS asks before it downloads them." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载前 macOS 会先征得你的同意。"
+          }
+        }
+      }
+    },
     "Muted word" : {
       "localizations" : {
         "zh-Hans" : {
@@ -409,6 +439,16 @@
         }
       }
     },
+    "Ready. Stories are translated on this Mac." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已就绪，新闻在这台 Mac 上翻译。"
+          }
+        }
+      }
+    },
     "Refresh" : {
       "localizations" : {
         "zh-Hans" : {
@@ -435,6 +475,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除“%@”"
+          }
+        }
+      }
+    },
+    "Requires macOS 26.4 or later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 macOS 26.4 或更高版本。"
           }
         }
       }
@@ -509,12 +559,22 @@
         }
       }
     },
-    "The widgets keep the latest headlines and small pictures so they can show news right away. The cache stays under about 400 KB and deletes anything older than 3 days by itself." : {
+    "The languages have to be downloaded first." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "小组件会保存最新的新闻和小尺寸图片，以便立即显示。缓存始终不超过约 400 KB，超过 3 天的内容会自动删除。"
+            "value" : "需要先下载语言。"
+          }
+        }
+      }
+    },
+    "The widgets keep the latest headlines, their translations and small pictures so they can show news right away. The cache stays under about 400 KB and deletes anything older than 3 days by itself." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小组件会保存最新的新闻、译文和小尺寸图片，以便立即显示。缓存始终不超过约 400 KB，超过 3 天的内容会自动删除。"
           }
         }
       }
@@ -529,12 +589,32 @@
         }
       }
     },
-    "The widgets then download fresh headlines and pictures." : {
+    "The widgets then download fresh headlines and pictures, and translate them again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "之后小组件会重新下载新闻和图片。"
+            "value" : "之后小组件会重新下载新闻和图片，并重新翻译。"
+          }
+        }
+      }
+    },
+    "This Mac can't translate between these languages." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 无法在这两种语言之间翻译。"
+          }
+        }
+      }
+    },
+    "Titles and summaries are translated on this Mac by Apple's translation models, and nothing is sent anywhere. The TechNews window shows each original title under its translation. Machine translation can get names and nuance wrong. Applies to the widgets and the TechNews window." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标题和摘要由苹果的翻译模型在这台 Mac 上翻译，不会发送到任何地方。TechNews 窗口会在译文下方显示原标题。机器翻译可能译错名称或语气。设置同时作用于小组件和 TechNews 窗口。"
           }
         }
       }
@@ -565,6 +645,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "合计"
+          }
+        }
+      }
+    },
+    "Translate Chinese stories into English" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将中文新闻翻译成英文"
+          }
+        }
+      }
+    },
+    "Translate English stories into Chinese" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将英文新闻翻译成中文"
+          }
+        }
+      }
+    },
+    "Translation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "翻译"
+          }
+        }
+      }
+    },
+    "Translations" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "译文"
           }
         }
       }

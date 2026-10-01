@@ -1,13 +1,14 @@
 import Foundation
 import NewsKit
+import os
 import WidgetKit
 
 struct NewsEntry: TimelineEntry {
     let date: Date
     let category: NewsCategory
     let style: StyleOption
-    /// Headlines on the current page only.
-    let items: [NewsItem]
+    /// Headlines on the current page only, translated where `StoryTranslation` applies.
+    var items: [NewsItem]
     /// Positions in a ranked category (Hacker News), keyed by `NewsItem.id`. Counted before muted
     /// words hide any stories, so every story keeps its rank on the site.
     var ranks: [String: Int] = [:]
@@ -30,13 +31,21 @@ struct NewsEntry: TimelineEntry {
 /// Supplies the widget's content. Downloads happen here, inside the sandboxed widget
 /// extension; the last good result is kept in the small `NewsCache`, and the pictures
 /// of the page on screen in `ThumbnailStore`, both in the App Group so the app can clear them.
-/// How often to download, which sources to use and which words to hide come from `NewsSettings`.
+/// Stories in the other language are translated here too, a few seconds' worth per refresh
+/// (see `StoryTranslation`). How often to download, which sources to use, which words to hide
+/// and whether to translate come from `NewsSettings`.
 struct NewsProvider: AppIntentTimelineProvider {
     /// Retry delay after a download failed completely.
     static let retryInterval: TimeInterval = 15 * 60
     /// Reloads within this window reuse the cache instead of downloading again,
     /// e.g. when several widgets reload at the same time.
     static let minimumFetchInterval: TimeInterval = 5 * 60
+    /// How long a refresh may spend translating (about 0.4 seconds per text). Whatever is left is
+    /// translated by another refresh `translationRetryInterval` later, which reuses the cache.
+    static let translationBudget: Duration = .seconds(6)
+    static let translationRetryInterval: TimeInterval = 60
+
+    private static let logger = Logger(subsystem: "com.qixiangfan.TechNews", category: "Widget")
 
     private let service = NewsService()
     private let cache = NewsCache.shared
@@ -55,18 +64,19 @@ struct NewsProvider: AppIntentTimelineProvider {
             guard let cached = cache.load(category) else {
                 return .sample(for: category, style: style, family: context.family)
             }
-            var entry = makeEntry(cached, category: category, style: style, settings: settings, family: context.family,
-                                  date: Date())
+            var entry = makeEntry(cached, category: category, style: style, settings: settings,
+                                  translations: storedTranslations(of: cached, settings: settings),
+                                  family: context.family, date: Date())
             if style == .rich {
                 entry.thumbnails = thumbnailStore.cachedThumbnails(
                     for: entry.items, leadItemIDs: Self.leadItemIDs(of: entry, family: context.family))
             }
             return entry
         }
-        let (news, _) = await loadNews(category, settings: settings)
-        let entry = makeEntry(news, category: category, style: style, settings: settings, family: context.family,
-                              date: Date())
-        return await withThumbnails(entry, family: context.family)
+        let now = Date()
+        let (news, _) = await loadNews(category, settings: settings, now: now)
+        return await completeEntry(news, category: category, style: style, settings: settings, family: context.family,
+                                   date: now, translationBudget: .seconds(3)).entry
     }
 
     func timeline(for configuration: SelectCategoryIntent, in context: Context) async -> Timeline<NewsEntry> {
@@ -74,16 +84,36 @@ struct NewsProvider: AppIntentTimelineProvider {
         let category = configuration.category.newsCategory
         let settings = NewsSettings.load()
         let (news, downloadFailed) = await loadNews(category, settings: settings, now: now)
-        let entry = await withThumbnails(
-            makeEntry(news, category: category, style: configuration.style, settings: settings, family: context.family,
-                      date: now),
-            family: context.family)
+        let (entry, translationsLeft) = await completeEntry(
+            news, category: category, style: configuration.style, settings: settings, family: context.family, date: now,
+            translationBudget: Self.translationBudget)
 
-        let nextRefresh = downloadFailed
+        var nextRefresh = downloadFailed
             ? now.addingTimeInterval(Self.retryInterval)
             : max((news?.fetchedAt ?? now).addingTimeInterval(settings.refreshInterval.seconds),
                   now.addingTimeInterval(Self.minimumFetchInterval))
+        if translationsLeft {
+            nextRefresh = min(nextRefresh, now.addingTimeInterval(Self.translationRetryInterval))
+        }
         return Timeline(entries: [entry], policy: .after(nextRefresh))
+    }
+
+    /// The entry with its pictures and translations. The pictures download while the stories are translated,
+    /// those on this page first. `translationsLeft` is true when time ran out before every story was translated.
+    private func completeEntry(_ news: CachedNews?, category: NewsCategory, style: StyleOption, settings: NewsSettings,
+                               family: WidgetFamily, date: Date,
+                               translationBudget: Duration) async -> (entry: NewsEntry, translationsLeft: Bool) {
+        let stored = storedTranslations(of: news, settings: settings)
+        let entry = makeEntry(news, category: category, style: style, settings: settings, translations: stored,
+                              family: family, date: date)
+        async let thumbnails = loadThumbnails(for: entry, family: family)
+        let (translations, ranOutOfTime) = await translateStories(
+            news, pageItems: entry.items, settings: settings, stored: stored, budget: translationBudget,
+            downloaded: news?.fetchedAt == date)
+        var complete = entry
+        complete.items = entry.items.map { $0.translated(using: translations) }
+        complete.thumbnails = await thumbnails
+        return (complete, ranOutOfTime)
     }
 
     /// Returns the headlines to show, downloading them from the sources that are turned on when the
@@ -93,6 +123,9 @@ struct NewsProvider: AppIntentTimelineProvider {
         removeCacheOutsideAppGroup()
         cache.removeExpired(now: now)
         thumbnailStore.removeExpired(now: now)
+        if !settings.translatesStories {
+            TranslationStore.shared.removeAll()
+        }
         let reuseCache = PageStore.consumeReuseCache(for: category)
         let cached = cache.load(category, now: now)
         let sources = settings.sources(for: category)
@@ -129,12 +162,13 @@ struct NewsProvider: AppIntentTimelineProvider {
         NewsCache().removeAll()
     }
 
-    /// The current page of the stories the settings let through, in the order they ask for. Until a download with the current
-    /// sources succeeds, the cache may still hold stories from a source that was just turned off.
+    /// The current page of the stories the settings let through, in the order they ask for, showing the translations in
+    /// `translations`. Until a download with the current sources succeeds, the cache may still hold stories from a source
+    /// that was just turned off.
     private func makeEntry(_ news: CachedNews?, category: NewsCategory, style: StyleOption, settings: NewsSettings,
-                           family: WidgetFamily, date: Date) -> NewsEntry {
+                           translations: [String: String], family: WidgetFamily, date: Date) -> NewsEntry {
         let allItems = news?.items ?? []
-        let items = settings.storyOrder.arrange(allItems, topStoryIDs: news?.topStoryIDs).filter(settings.shows)
+        let items = shownStories(news, settings: settings, translations: translations)
         let perPage = family.headlinesPerPage(style: style)
         let pageCount = max(1, (items.count + perPage - 1) / perPage)
         let position = PageStore.position(for: category)
@@ -155,6 +189,14 @@ struct NewsProvider: AppIntentTimelineProvider {
         )
     }
 
+    /// The stories the settings let through, in the order they ask for, translated with `translations`. Muted words
+    /// match the original and the translation.
+    private func shownStories(_ news: CachedNews?, settings: NewsSettings, translations: [String: String]) -> [NewsItem] {
+        settings.storyOrder.arrange(news?.items ?? [], topStoryIDs: news?.topStoryIDs)
+            .map { $0.translated(using: translations) }
+            .filter(settings.shows)
+    }
+
     /// Each story's position in the whole list, starting at 1.
     private static func ranks(of items: [NewsItem], in allItems: [NewsItem]) -> [String: Int] {
         let ids = Set(items.map(\.id))
@@ -165,13 +207,48 @@ struct NewsProvider: AppIntentTimelineProvider {
         return ranks
     }
 
-    /// Adds the pictures of the rich style, downloading the ones not on disk yet.
-    private func withThumbnails(_ entry: NewsEntry, family: WidgetFamily) async -> NewsEntry {
-        guard entry.style == .rich else { return entry }
-        var entry = entry
-        entry.thumbnails = await thumbnailStore.thumbnails(
-            for: entry.items, leadItemIDs: Self.leadItemIDs(of: entry, family: family))
-        return entry
+    /// The pictures of the rich style, downloading the ones not on disk yet.
+    private func loadThumbnails(for entry: NewsEntry, family: WidgetFamily) async -> [String: Data] {
+        guard entry.style == .rich else { return [:] }
+        return await thumbnailStore.thumbnails(for: entry.items, leadItemIDs: Self.leadItemIDs(of: entry, family: family))
+    }
+
+    // MARK: Translation
+
+    /// Translations already made of the stories in `news`; none when translating is turned off.
+    private func storedTranslations(of news: CachedNews?, settings: NewsSettings) -> [String: String] {
+        guard settings.translatesStories, let news else { return [:] }
+        return StoryTranslation.storedTranslations(of: news.items)
+    }
+
+    /// Translates the stories without a translation, those on this page first and then the others in the order the
+    /// pages show them, until `budget` runs out, and saves the new translations. After a download the stored ones of
+    /// every story count as used, so they don't expire while the stories are cached. Returns the new translations and
+    /// whether time ran out.
+    private func translateStories(_ news: CachedNews?, pageItems: [NewsItem], settings: NewsSettings,
+                                  stored: [String: String], budget: Duration,
+                                  downloaded: Bool) async -> (translations: [String: String], ranOutOfTime: Bool) {
+        guard settings.translatesStories, let news, #available(macOS 26.4, *) else { return ([:], false) }
+        let shown = pageItems + shownStories(news, settings: settings, translations: stored)
+        var seen = Set<String>()
+        let missing = shown.map(\.untranslated).flatMap(\.translatableTexts).filter { text in
+            stored[text] == nil && seen.insert(text).inserted
+                && TranslationText.needsTranslation(text, from: StoryTranslation.source)
+        }
+        var translations: [String: String] = [:]
+        var ranOutOfTime = false
+        if !missing.isEmpty {
+            let clock = ContinuousClock()
+            let start = clock.now
+            translations = await StoryTranslator.intoAppLanguage().translate(missing, until: start + budget)
+            ranOutOfTime = clock.now - start >= budget
+            let seconds = (clock.now - start).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1)))
+            Self.logger.notice("Translated \(translations.count) of \(missing.count) texts in \(seconds, privacy: .public)")
+        }
+        if !translations.isEmpty || downloaded {
+            _ = try? TranslationStore.shared.save(translations, shownTexts: news.items.flatMap(\.translatableTexts))
+        }
+        return (translations, ranOutOfTime)
     }
 
     /// The large sizes open with a wide lead picture, which needs a sharper copy.
