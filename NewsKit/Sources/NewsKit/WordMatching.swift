@@ -2,7 +2,7 @@ import Foundation
 
 extension NewsItem {
     /// True when the title or summary mentions one of `words` (the app's muted words), ignoring
-    /// case, accents and full-width letters.
+    /// case, accents and full-width letters. A translated story is checked in both languages.
     ///
     /// Words match as whole words, also in the plural: "AI" hides "AI chips", "AIs" and "苹果发布AI新功能",
     /// but not "said", "Taiwan" or "OpenAI". Chinese and Japanese words match anywhere, since those
@@ -10,7 +10,8 @@ extension NewsItem {
     public func mentions(anyOf words: [String]) -> Bool {
         let patterns = words.compactMap(Self.pattern(for:))
         guard !patterns.isEmpty else { return false }
-        let text = (title + "\n" + (summary ?? "")).foldedForMatching
+        let text = [title, summary, original?.title, original?.summary].compactMap { $0 }
+            .joined(separator: "\n").foldedForMatching
         return patterns.contains { text.range(of: $0, options: .regularExpression) != nil }
     }
 

@@ -5,6 +5,8 @@ import NewsKit
 //   swift run newsdump                          Summary of every source, the top stories and the cache size per category.
 //   swift run newsdump <source>                 Every item from one source, e.g. `swift run newsdump hn`.
 //   swift run newsdump <source> --thumbnails    Also downloads and shrinks each item's image, printing the sizes.
+//   swift run newsdump <source> --translate     Also translates each item on this Mac (English into Chinese,
+//                                               Chinese into English), printing the translations and timings.
 
 let service = NewsService()
 let arguments = CommandLine.arguments.dropFirst()
@@ -53,7 +55,49 @@ if let sourceID = arguments.first {
                      Double(saved) / 1024, failed))
         try? FileManager.default.removeItem(at: directory)
     }
+
+    if arguments.contains("--translate") {
+        if #available(macOS 26.4, *) {
+            await printTranslations(of: items, from: source)
+        } else {
+            print("\nTranslating needs macOS 26.4 or later.")
+        }
+    }
     exit(0)
+}
+
+/// Translates every item the way the widget and the app do, without touching their cache.
+@available(macOS 26.4, *)
+func printTranslations(of items: [NewsItem], from source: NewsSource) async {
+    let english = Locale.Language(identifier: "en")
+    let chinese = Locale.Language(identifier: "zh-Hans")
+    let (from, to) = source.category == .chinese ? (chinese, english) : (english, chinese)
+    let readiness = await StoryTranslator.readiness(from: from, to: to)
+    print("\nTranslations from \(from.minimalIdentifier) into \(to.maximalIdentifier) (\(readiness)):")
+    guard readiness == .ready else {
+        print("The languages aren't ready on this Mac. Turn on Apple Intelligence, or download them in the TechNews settings.")
+        return
+    }
+    let translator = StoryTranslator(from: from, to: to)
+    let clock = ContinuousClock()
+    let start = clock.now
+    var count = 0
+    for (index, item) in items.enumerated() {
+        let itemStart = clock.now
+        let translations = await translator.translate(item.translatableTexts)
+        count += translations.count
+        let seconds = (clock.now - itemStart).formatted(.units(allowed: [.seconds, .milliseconds], width: .narrow))
+        print("\(index + 1). [\(seconds)] \(item.title)")
+        if let title = translations[item.title] { print("   → \(title)") }
+        if let summary = item.summary {
+            print("   ≡ \(summary)")
+            if let translated = translations[summary] { print("   → \(translated)") }
+        }
+    }
+    let elapsed = clock.now - start
+    let each = count > 0 ? elapsed / count : .zero
+    print("Translated \(count) texts in \(elapsed.formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1)))), "
+          + "\(each.formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 2)))) each")
 }
 
 // Fetch every source concurrently, then print them in declaration order.

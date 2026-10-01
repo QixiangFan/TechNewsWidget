@@ -18,6 +18,9 @@ public enum CacheLimits {
     public static let leadThumbnailMaxPixelSize = 640
     /// Hard cap for all thumbnails together; the oldest are deleted first.
     public static let maxThumbnailBytes = 300 * 1024
+    /// Hard cap for the translations file of one language (see `TranslationStore`), typically 10–30 KB;
+    /// the translations used least recently are dropped first.
+    public static let maxTranslationBytes = 48 * 1024
 }
 
 public struct CachedNews: Codable, Sendable {
@@ -43,10 +46,11 @@ public struct CacheUsage: Equatable, Sendable {
     public var headlineBytes = 0
     public var thumbnailBytes = 0
     public var thumbnailCount = 0
+    public var translationBytes = 0
     /// When the newest headlines were saved; nil when there are none.
     public var lastSaved: Date?
 
-    public var totalBytes: Int { headlineBytes + thumbnailBytes }
+    public var totalBytes: Int { headlineBytes + thumbnailBytes + translationBytes }
 
     public init() {}
 }
@@ -104,8 +108,9 @@ public struct NewsCache: Sendable {
     }
 
     /// Encodes `news`, dropping items from the end until it fits in `CacheLimits.maxFileBytes`.
+    /// Translated copies are stored as downloaded; translations live in `TranslationStore`.
     public static func encode(_ news: CachedNews) throws -> Data {
-        var items = Array(news.items.prefix(CacheLimits.maxItemsPerCategory))
+        var items = news.items.prefix(CacheLimits.maxItemsPerCategory).map(\.untranslated)
         func encoded() throws -> Data {
             try encoder.encode(CachedNews(fetchedAt: news.fetchedAt, items: items, sourceIDs: news.sourceIDs,
                                           topStoryIDs: news.topStoryIDs))
@@ -118,7 +123,8 @@ public struct NewsCache: Sendable {
         return data
     }
 
-    /// Sizes of the headline files and of the thumbnails in the `thumbs` folder (see `ThumbnailStore`).
+    /// Sizes of the headline files, of the thumbnails in the `thumbs` folder (see `ThumbnailStore`) and of
+    /// the translations (see `TranslationStore`).
     public func usage() -> CacheUsage {
         var usage = CacheUsage()
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
@@ -135,12 +141,14 @@ public struct NewsCache: Sendable {
                 if let saved = values.contentModificationDate, saved > usage.lastSaved ?? .distantPast {
                     usage.lastSaved = saved
                 }
+            } else if url.lastPathComponent.hasPrefix(TranslationStore.filePrefix), url.pathExtension == "json" {
+                usage.translationBytes += values.fileSize ?? 0
             }
         }
         return usage
     }
 
-    /// Deletes every cached headline and thumbnail. Returns false if something could not be deleted.
+    /// Deletes every cached headline, thumbnail and translation. Returns false if something could not be deleted.
     @discardableResult
     public func removeAll() -> Bool {
         guard FileManager.default.fileExists(atPath: directory.path) else { return true }
