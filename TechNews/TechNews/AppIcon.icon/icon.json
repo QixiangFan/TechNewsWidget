@@ -1,0 +1,76 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "extended-srgb:0.32157,0.47843,1.00000,1.00000",
+      "extended-srgb:0.25490,0.20392,0.85098,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.5,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.5,
+        "y" : 1
+      }
+    }
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "fill-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "extended-gray:1.00000,0.90000"
+              }
+            }
+          ],
+          "image-name" : "Headlines.svg",
+          "name" : "Headlines"
+        },
+        {
+          "image-name" : "Photo.svg",
+          "name" : "Photo"
+        }
+      ],
+      "name" : "Content",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.3
+      },
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    },
+    {
+      "layers" : [
+        {
+          "image-name" : "Page.svg",
+          "name" : "Page"
+        },
+        {
+          "image-name" : "BackPage.svg",
+          "name" : "BackPage",
+          "opacity" : 0.55
+        }
+      ],
+      "name" : "Paper",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.2
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}

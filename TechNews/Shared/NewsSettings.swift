@@ -19,6 +19,10 @@ nonisolated struct NewsSettings {
         /// Whether stories in the other language are shown translated (see `StoryTranslation`), in the widgets
         /// and the window. On unless turned off.
         static let translatesStories = "translatesStories"
+        /// Whether the app looks for a newer release once a day (app only, see `UpdateChecker`). On unless turned off.
+        static let checksForUpdates = "checksForUpdates"
+        /// When the app last looked for a newer release (app only).
+        static let lastUpdateCheck = "lastUpdateCheck"
     }
 
     var refreshInterval: RefreshInterval

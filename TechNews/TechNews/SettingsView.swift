@@ -49,6 +49,7 @@ private struct GeneralSettings: View {
                 Text("Applies to the widgets and the TechNews window. To save energy, macOS may update widgets a little later.")
                     .settingsFooter()
             }
+            AboutSection()
         }
         .formStyle(.grouped)
         .onChange(of: appearance) { appearance.apply() }
@@ -97,6 +98,56 @@ private struct LoginItemToggle: View {
             failure = error.localizedDescription
         }
         status = SMAppService.mainApp.status
+    }
+}
+
+/// The version, the check for a newer release (see `UpdateChecker`) and the project's page.
+private struct AboutSection: View {
+    @AppStorage(NewsSettings.Key.checksForUpdates, store: AppGroup.defaults) private var checksForUpdates = true
+    private let checker = UpdateChecker.shared
+
+    var body: some View {
+        Section {
+            LabeledContent("Version", value: "\(UpdateChecker.version) (\(UpdateChecker.build))")
+            Toggle(isOn: $checksForUpdates) {
+                Text("Check for new versions automatically")
+                Text("Once a day, TechNews asks GitHub for its latest release. Nothing about you is sent.")
+            }
+            LabeledContent {
+                if checker.status == .checking {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Button("Check Now") {
+                        Task { await checker.check() }
+                    }
+                }
+            } label: {
+                checkResult
+            }
+            LabeledContent("Source code") {
+                Link("GitHub", destination: UpdateChecker.repository)
+            }
+        } header: {
+            Text("About")
+        }
+    }
+
+    @ViewBuilder
+    private var checkResult: some View {
+        switch checker.status {
+        case .idle:
+            Text("Look for a new version")
+        case .checking:
+            Text("Checking…")
+        case .upToDate:
+            Text("TechNews is up to date")
+        case let .available(release):
+            Text("TechNews \(release.version) is available")
+            Link("Download", destination: release.page)
+        case .failed:
+            Text("Couldn't reach GitHub. Try again later.")
+        }
     }
 }
 
@@ -301,36 +352,6 @@ private struct TranslationRows: View {
                     Text("macOS asks before it downloads them.")
                 }
             }
-        }
-    }
-}
-
-/// Whether this Mac can translate stories into the app's language.
-private enum TranslationAvailability: Equatable {
-    case ready
-    case needsDownload
-    case unsupported
-    case needsNewerSystem
-
-    static func check() async -> TranslationAvailability {
-        guard #available(macOS 26.4, *) else { return .needsNewerSystem }
-        switch await StoryTranslator.readiness(from: StoryTranslation.source, to: StoryTranslation.target) {
-        case .ready: return .ready
-        case .needsDownload: return .needsDownload
-        case .unsupported: return .unsupported
-        }
-    }
-
-    var canTranslate: Bool {
-        self == .ready || self == .needsDownload
-    }
-
-    var explanation: LocalizedStringResource {
-        switch self {
-        case .ready: "Ready. Stories are translated on this Mac."
-        case .needsDownload: "The languages have to be downloaded first."
-        case .unsupported: "This Mac can't translate between these languages."
-        case .needsNewerSystem: "Requires macOS 26.4 or later."
         }
     }
 }

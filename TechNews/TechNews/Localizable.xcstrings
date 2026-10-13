@@ -29,6 +29,16 @@
         }
       }
     },
+    "About" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于"
+          }
+        }
+      }
+    },
     "Add" : {
       "localizations" : {
         "zh-Hans" : {
@@ -99,12 +109,42 @@
         }
       }
     },
+    "Check for new versions automatically" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动检查新版本"
+          }
+        }
+      }
+    },
+    "Check Now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即检查"
+          }
+        }
+      }
+    },
     "Check your network connection, then press Refresh." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "请检查网络连接，然后点击“刷新”。"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查…"
           }
         }
       }
@@ -125,6 +165,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中文媒体"
+          }
+        }
+      }
+    },
+    "Chinese stories will show in English, translated on this Mac." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中文资讯会翻译成英文显示，翻译在本机完成。"
+          }
+        }
+      }
+    },
+    "Choose Edit Widgets… from the menu." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在菜单中选择「编辑小组件…」。"
           }
         }
       }
@@ -179,12 +239,42 @@
         }
       }
     },
+    "Couldn't reach GitHub. Try again later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 GitHub，请稍后再试。"
+          }
+        }
+      }
+    },
     "Dark" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "深色"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好的"
+          }
+        }
+      }
+    },
+    "Download" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载"
           }
         }
       }
@@ -229,6 +319,16 @@
         }
       }
     },
+    "Edit Widgets…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑小组件…"
+          }
+        }
+      }
+    },
     "English" : {
       "localizations" : {
         "zh-Hans" : {
@@ -249,12 +349,32 @@
         }
       }
     },
+    "English stories will show in Chinese, translated on this Mac." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文资讯会翻译成中文显示，翻译在本机完成。"
+          }
+        }
+      }
+    },
     "Every story here is muted" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这里的新闻都被屏蔽了"
+          }
+        }
+      }
+    },
+    "Find TechNews" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到 TechNews"
           }
         }
       }
@@ -309,6 +429,16 @@
         }
       }
     },
+    "How to Add the Widget" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如何添加小组件"
+          }
+        }
+      }
+    },
     "Light" : {
       "localizations" : {
         "zh-Hans" : {
@@ -329,12 +459,42 @@
         }
       }
     },
+    "Look for a new version" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查是否有新版本"
+          }
+        }
+      }
+    },
     "macOS asks before it downloads them." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "下载前 macOS 会先征得你的同意。"
+          }
+        }
+      }
+    },
+    "Make it yours" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按喜好设置"
+          }
+        }
+      }
+    },
+    "Move TechNews to the Applications folder first" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先把 TechNews 拖到「应用程序」文件夹"
           }
         }
       }
@@ -389,6 +549,26 @@
         }
       }
     },
+    "Once a day, TechNews asks GitHub for its latest release. Nothing about you is sent." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TechNews 每天向 GitHub 查询一次最新版本，不会发送任何关于你的信息。"
+          }
+        }
+      }
+    },
+    "Open Applications Folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“应用程序”文件夹"
+          }
+        }
+      }
+    },
     "Open at login" : {
       "localizations" : {
         "zh-Hans" : {
@@ -419,6 +599,16 @@
         }
       }
     },
+    "Open Settings…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开设置…"
+          }
+        }
+      }
+    },
     "Order" : {
       "localizations" : {
         "zh-Hans" : {
@@ -435,6 +625,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图片"
+          }
+        }
+      }
+    },
+    "Put TechNews on Your Desktop" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把 TechNews 放到桌面上"
+          }
+        }
+      }
+    },
+    "Quit" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出"
           }
         }
       }
@@ -489,6 +699,36 @@
         }
       }
     },
+    "Right-click the desktop" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右键点按桌面"
+          }
+        }
+      }
+    },
+    "Right-click the widget and choose Edit “Tech Headlines” to pick its category and style." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右键点按小组件，选择「编辑“科技资讯”」，挑选分类和样式。"
+          }
+        }
+      }
+    },
+    "Search for TechNews in the widget gallery, then drag a size onto the desktop or into Notification Center." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在小组件库中搜索 TechNews，把喜欢的尺寸拖到桌面或通知中心。"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "zh-Hans" : {
@@ -505,6 +745,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "部分文件未能删除，请稍后再试。"
+          }
+        }
+      }
+    },
+    "Source code" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "源代码"
           }
         }
       }
@@ -559,12 +809,52 @@
         }
       }
     },
+    "TechNews %@ is available" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TechNews %@ 已发布"
+          }
+        }
+      }
+    },
+    "TechNews is up to date" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已是最新版本"
+          }
+        }
+      }
+    },
+    "TechNews on GitHub" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TechNews 的 GitHub 页面"
+          }
+        }
+      }
+    },
     "The languages have to be downloaded first." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要先下载语言。"
+          }
+        }
+      }
+    },
+    "The news lives in widgets. Adding one takes three steps." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资讯显示在小组件里，添加一个只要三步。"
           }
         }
       }
@@ -589,6 +879,16 @@
         }
       }
     },
+    "The widgets only appear once TechNews is installed. Drag TechNews from the disk image or the Downloads folder into Applications, then open it from there." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TechNews 安装好以后，小组件才会出现。请把 TechNews 从磁盘映像或「下载」文件夹拖到「应用程序」，再从那里打开。"
+          }
+        }
+      }
+    },
     "The widgets then download fresh headlines and pictures, and translate them again." : {
       "localizations" : {
         "zh-Hans" : {
@@ -609,12 +909,32 @@
         }
       }
     },
+    "This Mac can't translate stories, so they show in their original language." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 无法翻译资讯，资讯会以原文显示。"
+          }
+        }
+      }
+    },
     "Titles and summaries are translated on this Mac by Apple's translation models, and nothing is sent anywhere. The TechNews window shows each original title under its translation. Machine translation can get names and nuance wrong. Applies to the widgets and the TechNews window." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "标题和摘要由苹果的翻译模型在这台 Mac 上翻译，不会发送到任何地方。TechNews 窗口会在译文下方显示原标题。机器翻译可能译错名称或语气。设置同时作用于小组件和 TechNews 窗口。"
+          }
+        }
+      }
+    },
+    "To translate stories, download the languages in Settings › Content." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要翻译资讯，请先在「设置 › 内容」中下载语言。"
           }
         }
       }
@@ -679,6 +999,26 @@
         }
       }
     },
+    "Translation is off. You can turn it on in Settings › Content." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "翻译已关闭，可以在「设置 › 内容」中打开。"
+          }
+        }
+      }
+    },
+    "Translation needs macOS 26.4 or later, so stories show in their original language." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "翻译需要 macOS 26.4 或更高版本，资讯会以原文显示。"
+          }
+        }
+      }
+    },
     "Translations" : {
       "localizations" : {
         "zh-Hans" : {
@@ -715,6 +1055,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "版本"
+          }
+        }
+      }
+    },
+    "Version %@ is available · Download" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新版本 %@ 可用 · 下载"
           }
         }
       }

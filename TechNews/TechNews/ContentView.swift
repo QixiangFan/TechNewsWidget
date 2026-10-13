@@ -7,12 +7,14 @@ import SwiftUI
 /// Stories that mention a muted word are left out. The window starts from the widgets' cache and
 /// downloads headlines again once they are older than the refresh interval chosen in Settings.
 /// Stories in the other language show their translation, with the original title under it
-/// (see `StoryTranslation`).
+/// (see `StoryTranslation`). The first time TechNews opens, the welcome sheet explains how to add a widget,
+/// and the status bar points to a newer release when `UpdateChecker` finds one.
 struct ContentView: View {
     @AppStorage(NewsSettings.Key.mutedWords, store: AppGroup.defaults) private var mutedWords = ""
     @AppStorage(NewsSettings.Key.refreshInterval, store: AppGroup.defaults) private var refreshInterval = RefreshInterval.standard
     @AppStorage(NewsSettings.Key.storyOrder, store: AppGroup.defaults) private var storyOrder = StoryOrder.standard
     @AppStorage(NewsSettings.Key.translatesStories, store: AppGroup.defaults) private var translatesStories = true
+    @AppStorage(WelcomeView.shownKey) private var welcomeShown = false
     @State private var category: NewsCategory = .all
     @State private var results: [NewsCategory: LoadedNews] = [:]
     @State private var loadingCategory: NewsCategory?
@@ -72,6 +74,9 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 720, minHeight: 560)
+        .sheet(isPresented: Binding(get: { !welcomeShown }, set: { welcomeShown = !$0 })) {
+            WelcomeView()
+        }
         .task(id: category) {
             if results[category] == nil, let cached = widgetNews(for: category) {
                 results[category] = cached
@@ -192,6 +197,9 @@ struct ContentView: View {
                     Text("Couldn't reach \(names.formatted(.list(type: .and)))")
                 }
                 Spacer()
+                if let release = UpdateChecker.shared.newerRelease {
+                    UpdateNotice(release: release)
+                }
             }
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.secondary)
@@ -262,6 +270,23 @@ struct ContentView: View {
     /// True once headlines are older than the refresh interval.
     private func isOutdated(_ news: LoadedNews) -> Bool {
         Date.now.timeIntervalSince(news.fetchedAt) >= refreshInterval.seconds
+    }
+}
+
+/// The status bar's link to a newer release of TechNews.
+private struct UpdateNotice: View {
+    let release: UpdateChecker.Release
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button {
+            openURL(release.page)
+        } label: {
+            Label("Version \(release.version) is available · Download", systemImage: "arrow.down.circle.fill")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.tint)
+        .linkPointer()
     }
 }
 
