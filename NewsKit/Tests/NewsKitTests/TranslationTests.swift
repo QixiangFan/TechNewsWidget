@@ -33,6 +33,15 @@ private func temporaryDirectory() -> URL {
         #expect(!TranslationText.needsTranslation("ゲームの新しいエンジン", from: chinese))
     }
 
+    /// Chinese shares 、。「」《》 with Japanese; they don't make a Chinese text Japanese, nor an English one Chinese.
+    @Test func ignoresPunctuationSharedWithJapanese() {
+        #expect(TranslationText.needsTranslation("苹果：Siri AI 将支持 Apple TV 4K 第二代、第三代", from: chinese))
+        #expect(TranslationText.needsTranslation("苹果今天宣布推出第四代 Apple TV 4K。", from: chinese))
+        #expect(TranslationText.needsTranslation("《黑神话》续作「钟馗」公布", from: chinese))
+        #expect(!TranslationText.needsTranslation("ソニー「PS6」発表", from: chinese))
+        #expect(TranslationText.needsTranslation("Apple TV 4K、the new one", from: english))
+    }
+
     @Test func keepsHackerNewsLabels() {
         let split = TranslationText.splitPostType("Show HN: I built a tiny SQLite clone in Rust")
         #expect(split?.label == "Show HN")

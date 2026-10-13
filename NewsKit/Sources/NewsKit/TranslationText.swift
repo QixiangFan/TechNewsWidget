@@ -11,13 +11,16 @@ public enum TranslationText {
     /// sure the text is in another language (a Spanish project description on GitHub, say); names that merely
     /// look foreign to it, such as "Ollama", still count as English.
     public static func needsTranslation(_ text: String, from language: Locale.Language) -> Bool {
-        let hasKana = text.range(of: #"[\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) != nil
-        let hasHan = text.range(of: #"\p{Han}"#, options: .regularExpression) != nil
+        // `sc=` matches each character's own script. Without it, \p{Katakana} also matches punctuation that Chinese
+        // shares with Japanese (、。「」《》), which made such Chinese stories look Japanese, and \p{Han} and
+        // \p{Latin} both match the middle dot "·".
+        let hasKana = text.range(of: #"[\p{sc=Hiragana}\p{sc=Katakana}]"#, options: .regularExpression) != nil
+        let hasHan = text.range(of: #"\p{sc=Han}"#, options: .regularExpression) != nil
         if language.languageCode == .chinese {
             return hasHan && !hasKana
         }
         guard language.languageCode == .english, !hasHan, !hasKana,
-              text.range(of: #"\p{Latin}"#, options: .regularExpression) != nil else {
+              text.range(of: #"\p{sc=Latin}"#, options: .regularExpression) != nil else {
             return false
         }
         let recognizer = NLLanguageRecognizer()
