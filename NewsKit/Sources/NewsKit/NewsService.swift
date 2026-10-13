@@ -48,11 +48,16 @@ public struct NewsService: Sendable {
         await withTaskGroup(of: (String, Result<[NewsItem], Error>).self) { group in
             for source in sources {
                 group.addTask {
+                    // Not `do { return (source.id, .success(try await …)) } catch { … }`: Xcode 27's optimizer
+                    // leaves `source.id` out of that tuple, so the loop below took it for the end of the group
+                    // and the release app crashed. FetchTests catches this when run optimized.
+                    let result: Result<[NewsItem], Error>
                     do {
-                        return (source.id, .success(try await fetchItems(from: source)))
+                        result = .success(try await fetchItems(from: source))
                     } catch {
-                        return (source.id, .failure(error))
+                        result = .failure(error)
                     }
+                    return (source.id, result)
                 }
             }
             for await (sourceID, result) in group {

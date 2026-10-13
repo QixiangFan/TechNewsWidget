@@ -20,6 +20,55 @@ private func item(_ path: String, source: String = "s") -> NewsItem {
     }
 }
 
+/// Answers requests to the hosts in `feeds` without the network. Each host answers after its own delay, so
+/// the sources finish in a different order than they started.
+private final class StubFeeds: URLProtocol {
+    static let feeds: [String: (status: Int, delay: Double)] = [
+        "a.example": (200, 0.15), "b.example": (200, 0.05), "c.example": (200, 0.1), "broken.example": (500, 0),
+    ]
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url, let host = url.host, let feed = Self.feeds[host] else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            return
+        }
+        let body = """
+            <rss version="2.0"><channel><title>\(host)</title>
+            <item><title>\(host) one</title><link>https://\(host)/1</link></item>
+            <item><title>\(host) two</title><link>https://\(host)/2</link></item>
+            </channel></rss>
+            """
+        DispatchQueue.global().asyncAfter(deadline: .now() + feed.delay) { [self] in
+            let response = HTTPURLResponse(url: url, statusCode: feed.status, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+}
+
+@Suite struct FetchTests {
+    // scripts/package.sh also runs this optimized: Xcode 27's optimizer once broke this task group, so `fetch`
+    // stopped waiting after the first source answered and the release app crashed.
+    @Test func waitsForEverySourceAndReportsFailures() async {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubFeeds.self]
+        let service = NewsService(session: URLSession(configuration: configuration))
+        let sources = ["a", "b", "c", "broken"].map {
+            NewsSource(id: $0, name: $0, category: .english, url: "https://\($0).example/feed")
+        }
+
+        let result = await service.fetch(sources)
+        #expect(Set(result.items.map(\.sourceID)) == ["a", "b", "c"])
+        #expect(result.items.count == 6)
+        #expect(result.failedSourceIDs == ["broken"])
+    }
+}
+
 @Suite struct NewsCacheTests {
     private func temporaryCache() -> NewsCache {
         NewsCache(directory: FileManager.default.temporaryDirectory
