@@ -20,7 +20,7 @@ final class ImageLoader {
         cache.totalCostLimit = 100 * 1024 * 1024
         return cache
     }()
-    private var inFlight: [URL: Task<CGImage?, Never>] = [:]
+    private var inFlight: [URL: Task<Picture?, Never>] = [:]
 
     func cachedImage(for url: URL) -> NSImage? {
         cache.object(forKey: url as NSURL)
@@ -33,19 +33,45 @@ final class ImageLoader {
         inFlight[url] = task
         let picture = await task.value
         inFlight[url] = nil
-        guard let picture else { return nil }
         if let image = cachedImage(for: url) { return image }
-        let image = NSImage(cgImage: picture, size: NSSize(width: picture.width, height: picture.height))
-        cache.setObject(image, forKey: url as NSURL, cost: picture.bytesPerRow * picture.height)
+        let image: NSImage?
+        switch picture {
+        case let .original(data, _): image = NSImage(data: data)
+        case let .shrunk(shrunk): image = NSImage(cgImage: shrunk, size: NSSize(width: shrunk.width, height: shrunk.height))
+        case nil: image = nil
+        }
+        if let image, let picture {
+            cache.setObject(image, forKey: url as NSURL, cost: picture.decodedBytes)
+        }
         return image
     }
 
-    /// Downloads and decodes a picture away from the main thread, so scrolling doesn't wait for it.
+    /// A downloaded picture: the file as it came, which decodes when drawn, or a copy shrunk to `maxPixelSize`.
+    private enum Picture: Sendable {
+        case original(Data, pixels: Int)
+        case shrunk(CGImage)
+
+        /// Memory the picture takes once drawn.
+        var decodedBytes: Int {
+            switch self {
+            case let .original(_, pixels): pixels * 4
+            case let .shrunk(image): image.bytesPerRow * image.height
+            }
+        }
+    }
+
+    /// Downloads a picture away from the main thread and shrinks one larger than `maxPixelSize` there.
     @concurrent
-    private nonisolated static func download(_ url: URL) async -> CGImage? {
+    private nonisolated static func download(_ url: URL) async -> Picture? {
         guard url.isWebAddress, let (data, _) = try? await URLSession.newsKit.data(from: url),
-              let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int else {
             return nil
+        }
+        if max(width, height) <= maxPixelSize {
+            return .original(data, pixels: width * height)
         }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -53,7 +79,7 @@ final class ImageLoader {
             kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
         ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map(Picture.shrunk)
     }
 }
 
