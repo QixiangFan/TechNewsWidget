@@ -101,9 +101,12 @@ private struct LoginItemToggle: View {
     }
 }
 
-/// The version, the check for a newer release (see `UpdateChecker`) and the project's page.
+/// The version, the check for a newer release (see `UpdateChecker`) and the project's page. A newer release can be
+/// downloaded, or installed with the Terminal command of `UpdateChecker.updateCommand`.
 private struct AboutSection: View {
     @AppStorage(NewsSettings.Key.checksForUpdates, store: AppGroup.defaults) private var checksForUpdates = true
+    /// Set once the update command is on the pasteboard.
+    @State private var copiedCommand = false
     private let checker = UpdateChecker.shared
 
     var body: some View {
@@ -114,10 +117,16 @@ private struct AboutSection: View {
                 Text("Once a day, TechNews asks GitHub for its latest release. Nothing about you is sent.")
             }
             LabeledContent {
-                if checker.status == .checking {
+                switch checker.status {
+                case .checking:
                     ProgressView()
                         .controlSize(.small)
-                } else {
+                case let .available(release):
+                    HStack(spacing: 10) {
+                        Button("Copy Update Command", action: copyUpdateCommand)
+                        Link("Download", destination: release.page)
+                    }
+                default:
                     Button("Check Now") {
                         Task { await checker.check() }
                     }
@@ -144,10 +153,20 @@ private struct AboutSection: View {
             Text("TechNews is up to date")
         case let .available(release):
             Text("TechNews \(release.version) is available")
-            Link("Download", destination: release.page)
+            if copiedCommand {
+                Text("Copied. Paste it into Terminal and press Return.")
+            } else {
+                Text("Download it, or update from Terminal with one command, which skips the security prompt.")
+            }
         case .failed:
             Text("Couldn't reach GitHub. Try again later.")
         }
+    }
+
+    private func copyUpdateCommand() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(UpdateChecker.updateCommand, forType: .string)
+        copiedCommand = true
     }
 }
 

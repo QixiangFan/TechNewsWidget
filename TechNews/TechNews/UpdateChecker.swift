@@ -29,6 +29,9 @@ final class UpdateChecker {
     private(set) var newerRelease: Release?
 
     static let repository = URL(string: "https://github.com/QixiangFan/TechNewsWidget")!
+    /// Installs the latest release from Terminal (see install.sh). Unlike a downloaded disk image, macOS doesn't
+    /// ask to confirm the first launch of an app installed this way.
+    static let updateCommand = "curl -fsSL https://raw.githubusercontent.com/QixiangFan/TechNewsWidget/main/install.sh | bash"
     private static let latestRelease = URL(string: "https://api.github.com/repos/QixiangFan/TechNewsWidget/releases/latest")!
     private static let checkInterval: TimeInterval = 24 * 60 * 60
 
@@ -74,7 +77,10 @@ final class UpdateChecker {
                 let latest = try JSONDecoder().decode(LatestRelease.self, from: data)
                 let version = latest.tagName.hasPrefix("v") ? String(latest.tagName.dropFirst()) : latest.tagName
                 guard isVersion(version, newerThan: Self.version) else { return .upToDate }
-                return .available(Release(version: version, page: latest.htmlURL))
+                // The link opens from the window, so it must lead to GitHub.
+                let isOnGitHub = latest.htmlURL.scheme == "https" && latest.htmlURL.host == "github.com"
+                let page = isOnGitHub ? latest.htmlURL : repository.appending(path: "releases/latest")
+                return .available(Release(version: version, page: page))
             case 404:
                 // Nothing has been released yet.
                 return .upToDate

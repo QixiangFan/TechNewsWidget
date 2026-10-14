@@ -219,12 +219,32 @@
         }
       }
     },
+    "Copied. Paste it into Terminal and press Return." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拷贝。粘贴到“终端”里，按下 Return 键即可。"
+          }
+        }
+      }
+    },
     "Copy Link" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "拷贝链接"
+          }
+        }
+      }
+    },
+    "Copy Update Command" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝更新命令"
           }
         }
       }
@@ -275,6 +295,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下载"
+          }
+        }
+      }
+    },
+    "Download it, or update from Terminal with one command, which skips the security prompt." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以下载新版，也可以在“终端”里用一条命令更新，这样不会弹出安全提示。"
           }
         }
       }
