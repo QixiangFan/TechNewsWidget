@@ -20,11 +20,13 @@ private func item(_ path: String, source: String = "s") -> NewsItem {
     }
 }
 
-/// Answers requests to the hosts in `feeds` without the network. Each host answers after its own delay, so
-/// the sources finish in a different order than they started.
+/// Answers requests to the hosts in `feeds` without the network, with a feed of two stories. Each host answers
+/// after its own delay, so the sources finish in a different order than they started.
 private final class StubFeeds: URLProtocol {
     static let feeds: [String: (status: Int, delay: Double)] = [
         "a.example": (200, 0.15), "b.example": (200, 0.05), "c.example": (200, 0.1), "broken.example": (500, 0),
+        // Its first story links to a local file.
+        "local.example": (200, 0),
     ]
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -36,9 +38,10 @@ private final class StubFeeds: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
             return
         }
+        let firstLink = host == "local.example" ? "file:///etc/hosts" : "https://\(host)/1"
         let body = """
             <rss version="2.0"><channel><title>\(host)</title>
-            <item><title>\(host) one</title><link>https://\(host)/1</link></item>
+            <item><title>\(host) one</title><link>\(firstLink)</link></item>
             <item><title>\(host) two</title><link>https://\(host)/2</link></item>
             </channel></rss>
             """
@@ -52,20 +55,67 @@ private final class StubFeeds: URLProtocol {
 }
 
 @Suite struct FetchTests {
+    private let service: NewsService = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubFeeds.self]
+        return NewsService(session: URLSession(configuration: configuration))
+    }()
+
+    private func sources(_ ids: [String]) -> [NewsSource] {
+        ids.map { NewsSource(id: $0, name: $0, category: .english, url: "https://\($0).example/feed") }
+    }
+
     // scripts/package.sh also runs this optimized: Xcode 27's optimizer once broke this task group, so `fetch`
     // stopped waiting after the first source answered and the release app crashed.
     @Test func waitsForEverySourceAndReportsFailures() async {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [StubFeeds.self]
-        let service = NewsService(session: URLSession(configuration: configuration))
-        let sources = ["a", "b", "c", "broken"].map {
-            NewsSource(id: $0, name: $0, category: .english, url: "https://\($0).example/feed")
-        }
-
-        let result = await service.fetch(sources)
+        let result = await service.fetch(sources(["a", "b", "c", "broken"]))
         #expect(Set(result.items.map(\.sourceID)) == ["a", "b", "c"])
         #expect(result.items.count == 6)
         #expect(result.failedSourceIDs == ["broken"])
+    }
+
+    @Test func leavesOutStoriesThatDontLinkToTheWeb() async {
+        let result = await service.fetch(sources(["local"]))
+        #expect(result.items.map(\.url.absoluteString) == ["https://local.example/2"])
+    }
+}
+
+/// Answers `https://bytes.example/<count>` with that many bytes, announcing the length only when the
+/// query is `announced`, as a chunked download from a real server wouldn't.
+private final class StubBytes: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        let url = request.url!
+        let count = Int(url.lastPathComponent)!
+        let headers = url.query == "announced" ? ["Content-Length": "\(count)"] : [:]
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: headers)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(count: count))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+@Suite struct DownloadLimitTests {
+    private let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubBytes.self]
+        return URLSession(configuration: configuration)
+    }()
+
+    @Test func readsResponsesUpToTheLimit() async throws {
+        let (data, _) = try await session.data(from: URL(string: "https://bytes.example/1000")!, maxBytes: 1000)
+        #expect(data.count == 1000)
+    }
+
+    @Test(arguments: ["https://bytes.example/1001", "https://bytes.example/1001?announced"])
+    func stopsBeyondTheLimit(_ address: String) async {
+        let error = await #expect(throws: URLError.self) {
+            try await session.data(from: URL(string: address)!, maxBytes: 1000)
+        }
+        #expect(error?.code == .dataLengthExceedsMaximum)
     }
 }
 

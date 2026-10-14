@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import NewsKit
 import SwiftUI
 
@@ -8,12 +9,18 @@ import SwiftUI
 final class ImageLoader {
     static let shared = ImageLoader()
 
+    /// Pictures are decoded at most this many pixels on the longer side, the width asked of image hosts for the
+    /// lead story, so a full-size original from a host that can't resize takes no more memory than that.
+    nonisolated static let maxPixelSize = 1600
+
     private let cache: NSCache<NSURL, NSImage> = {
         let cache = NSCache<NSURL, NSImage>()
         cache.countLimit = 300
+        // Decoded pictures, about 70 cards' worth; the oldest go first.
+        cache.totalCostLimit = 100 * 1024 * 1024
         return cache
     }()
-    private var inFlight: [URL: Task<NSImage?, Never>] = [:]
+    private var inFlight: [URL: Task<CGImage?, Never>] = [:]
 
     func cachedImage(for url: URL) -> NSImage? {
         cache.object(forKey: url as NSURL)
@@ -22,18 +29,31 @@ final class ImageLoader {
     /// The picture at `url`, downloading it once even when several views ask at the same time.
     func image(for url: URL) async -> NSImage? {
         if let image = cachedImage(for: url) { return image }
-        if let task = inFlight[url] { return await task.value }
-        let task = Task<NSImage?, Never> {
-            guard let (data, _) = try? await URLSession.newsKit.data(from: url) else { return nil }
-            return NSImage(data: data)
-        }
+        let task = inFlight[url] ?? Task { await Self.download(url) }
         inFlight[url] = task
-        let image = await task.value
+        let picture = await task.value
         inFlight[url] = nil
-        if let image {
-            cache.setObject(image, forKey: url as NSURL)
-        }
+        guard let picture else { return nil }
+        if let image = cachedImage(for: url) { return image }
+        let image = NSImage(cgImage: picture, size: NSSize(width: picture.width, height: picture.height))
+        cache.setObject(image, forKey: url as NSURL, cost: picture.bytesPerRow * picture.height)
         return image
+    }
+
+    /// Downloads and decodes a picture away from the main thread, so scrolling doesn't wait for it.
+    @concurrent
+    private nonisolated static func download(_ url: URL) async -> CGImage? {
+        guard url.isWebAddress, let (data, _) = try? await URLSession.newsKit.data(from: url),
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+            return nil
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 }
 

@@ -81,7 +81,7 @@ public struct NewsService: Sendable {
         )
     }
 
-    /// Fetches a single source, capped at `maxItemsPerSource`.
+    /// Fetches a single source, capped at `maxItemsPerSource`. Stories whose link isn't a web address are left out.
     public func fetchItems(from source: NewsSource) async throws -> [NewsItem] {
         let items: [NewsItem]
         switch source.kind {
@@ -109,7 +109,7 @@ public struct NewsService: Sendable {
                 items = trending
             }
         }
-        return Array(items.prefix(Self.maxItemsPerSource))
+        return Array(items.filter(\.url.isWebAddress).prefix(Self.maxItemsPerSource))
     }
 
     /// Round-robin merge so every source shows up near the top, dropping duplicate URLs.
@@ -143,7 +143,7 @@ public struct NewsService: Sendable {
     }
 
     private func data(from url: URL, sourceID: String) async throws -> Data {
-        let (data, response) = try await session.data(from: url)
+        let (data, response) = try await session.data(from: url, maxBytes: CacheLimits.maxDownloadBytes)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw NewsError.badStatus(sourceID, http.statusCode)
         }
@@ -166,4 +166,17 @@ extension URLSession {
         ]
         return URLSession(configuration: configuration)
     }()
+
+    /// `data(from:)` that stops with `URLError.dataLengthExceedsMaximum` as soon as the response says or turns
+    /// out to be larger than `maxBytes`, instead of holding all of it in memory first.
+    func data(from url: URL, maxBytes: Int) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try await bytes(from: url)
+        guard response.expectedContentLength <= maxBytes else { throw URLError(.dataLengthExceedsMaximum) }
+        var data = Data(capacity: Int(max(response.expectedContentLength, 0)))
+        for try await byte in bytes {
+            guard data.count < maxBytes else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        return (data, response)
+    }
 }

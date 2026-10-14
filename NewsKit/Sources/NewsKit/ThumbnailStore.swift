@@ -86,7 +86,7 @@ public struct ThumbnailStore: Sendable {
         for candidate in Self.candidateURLs(for: imageURL, width: maxPixelSize) {
             guard !Task.isCancelled else { return nil }
             do {
-                let (data, response) = try await session.data(from: candidate)
+                let (data, response) = try await session.data(from: candidate, maxBytes: CacheLimits.maxDownloadBytes)
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                     continue
                 }
@@ -162,7 +162,9 @@ public struct ThumbnailStore: Sendable {
     }
 
     /// The resized address, then the original over https in case the host rejects the resize.
+    /// None for an address that isn't on the web, such as a local file.
     static func candidateURLs(for imageURL: URL, width: Int = CacheLimits.thumbnailMaxPixelSize) -> [URL] {
+        guard imageURL.isWebAddress else { return [] }
         let resized = downloadURL(for: imageURL, width: width)
         var original = URLComponents(url: imageURL, resolvingAgainstBaseURL: false)
         if original?.scheme == "http" {

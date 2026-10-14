@@ -156,12 +156,12 @@ enum FeedImage {
     }
 
     /// Resolves `string` against the article's address and rejects what makes a poor thumbnail:
-    /// inline `data:` images, animated GIFs (usually tracking pixels), SVGs and emoji.
+    /// inline `data:` images and other addresses that aren't on the web, animated GIFs (usually
+    /// tracking pixels), SVGs and emoji.
     static func url(from string: String, relativeTo articleURL: URL) -> URL? {
         let trimmed = string.decodingHTMLEntities().trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
-              let url = URL(string: trimmed, relativeTo: articleURL)?.absoluteURL,
-              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+              let url = URL(string: trimmed, relativeTo: articleURL)?.absoluteURL, url.isWebAddress else {
             return nil
         }
         let path = url.path.lowercased()

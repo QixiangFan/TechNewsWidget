@@ -20,10 +20,12 @@ enum HackerNewsFetcher {
     static func parse(_ data: Data, source: NewsSource) throws -> [NewsItem] {
         let response = try JSONDecoder().decode(Response.self, from: data)
         return response.hits.compactMap { hit in
-            guard let title = hit.title else { return nil }
             // "Ask HN" / "Show HN" text posts have no external URL; link to the discussion instead.
-            let externalURL = hit.url.flatMap(URL.init(string:))
-            let link = externalURL ?? URL(string: "https://news.ycombinator.com/item?id=\(hit.objectID)")!
+            let externalURL = hit.url.flatMap(URL.init(string:)).flatMap { $0.isWebAddress ? $0 : nil }
+            guard let title = hit.title,
+                  let link = externalURL ?? URL(string: "https://news.ycombinator.com/item?id=\(hit.objectID)") else {
+                return nil
+            }
             let domain = externalURL?.host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 }
             let stats = "▲\(hit.points ?? 0) · 💬\(hit.num_comments ?? 0)"
             return NewsItem(

@@ -86,3 +86,12 @@ extension NewsItem {
         return copy
     }
 }
+
+extension URL {
+    /// An http or https address with a host: the only kind of link the app opens and the only kind of picture
+    /// it downloads. A feed could otherwise point a story at a local file or at another app's URL scheme.
+    public var isWebAddress: Bool {
+        guard let scheme = scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
+        return host?.isEmpty == false
+    }
+}

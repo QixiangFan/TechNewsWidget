@@ -26,7 +26,7 @@ enum WordPressFetcher {
                 sourceID: source.id,
                 date: post.date_gmt.flatMap { FeedDate.parse($0 + "Z") },
                 summary: post.excerpt?.rendered,
-                imageURL: post.jetpack_featured_media_url.flatMap(URL.init(string:))
+                imageURL: post.jetpack_featured_media_url.flatMap { FeedImage.url(from: $0, relativeTo: url) }
             )
         }
     }

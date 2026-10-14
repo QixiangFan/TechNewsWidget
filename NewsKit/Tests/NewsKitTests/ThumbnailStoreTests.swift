@@ -81,6 +81,11 @@ private func item(_ name: String) -> NewsItem {
         ])
         #expect(ThumbnailStore.candidateURLs(for: URL(string: "https://example.com/a.jpg")!).count == 1)
     }
+
+    @Test func neverDownloadsAddressesOffTheWeb() {
+        #expect(ThumbnailStore.candidateURLs(for: URL(fileURLWithPath: "/Library/Desktop Pictures/a.jpg")).isEmpty)
+        #expect(ThumbnailStore.candidateURLs(for: URL(string: "ftp://example.com/a.jpg")!).isEmpty)
+    }
 }
 
 @Suite struct DownsampleTests {

@@ -117,6 +117,8 @@ struct OpenArticleIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         // WidgetKit reloads the widget after any button; keep the current page and skip downloading.
         PageStore.reuseCacheOnce(category.newsCategory)
+        // Only web pages: the link comes from a feed.
+        guard url.isWebAddress else { return .result() }
         await MainActor.run {
             _ = NSWorkspace.shared.open(url)
         }

@@ -1,8 +1,11 @@
 import Foundation
 
-/// All size limits for the on-disk cache, in one place.
+/// All size limits for the on-disk cache and for downloads, in one place.
 /// With these values the headline files total about 100 KB and the thumbnails at most 300 KB.
 public enum CacheLimits {
+    /// The largest feed or picture read from the network (the biggest feed is about 0.6 MB), so a source that
+    /// sends something huge can't fill the widget's memory.
+    public static let maxDownloadBytes = 4 * 1024 * 1024
     /// Items kept per category: three pages of the extra-large widget.
     public static let maxItemsPerCategory = 60
     public static let maxTitleLength = 120

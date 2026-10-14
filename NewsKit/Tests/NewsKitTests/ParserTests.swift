@@ -85,6 +85,13 @@ private let feedSource = NewsSource(id: "test", name: "Test", category: .english
         #expect(items[1].date == nil)
     }
 
+    @Test func linksPostsWithoutAWebAddressToDiscussion() throws {
+        let json = #"{"hits": [{"objectID": "3", "title": "Odd link", "url": "file:///etc/hosts"}]}"#
+        let items = try HackerNewsFetcher.parse(Data(json.utf8), source: NewsSource.named("hn")!)
+        #expect(items.map(\.url.absoluteString) == ["https://news.ycombinator.com/item?id=3"])
+        #expect(items[0].detail == "▲0 · 💬0")
+    }
+
     @Test func parsesGitHubTrendingPage() {
         let html = """
         <article class="Box-row">
