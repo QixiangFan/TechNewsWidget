@@ -37,8 +37,7 @@ struct NewsEntry: TimelineEntry {
 struct NewsProvider: AppIntentTimelineProvider {
     /// Retry delay after a download failed completely.
     static let retryInterval: TimeInterval = 15 * 60
-    /// Reloads within this window reuse the cache instead of downloading again,
-    /// e.g. when several widgets reload at the same time.
+    /// The shortest time between two downloads, and the soonest a refresh is scheduled.
     static let minimumFetchInterval: TimeInterval = 5 * 60
     /// How long a refresh may spend translating (about 0.4 seconds per text). Whatever is left is
     /// translated by another refresh `translationRetryInterval` later, which reuses the cache.
@@ -145,15 +144,17 @@ struct NewsProvider: AppIntentTimelineProvider {
     }
 
     /// Button taps reuse the cache. Otherwise the widget downloads when sources were turned on or off,
-    /// when the app asked for fresh headlines, or when the cache is more than a few minutes old
-    /// (so bursts of reloads download once).
+    /// when the app asked for fresh headlines, or when the refresh interval is up, so the reloads macOS
+    /// asks for in between (other widgets, the widget starting again) don't download or reset the page.
     private func shouldDownload(cached: CachedNews?, sources: [NewsSource], reuseCache: Bool,
                                 settings: NewsSettings, now: Date) -> Bool {
         guard let cached else { return true }
         if reuseCache { return false }
         if cached.sourceIDs != sources.map(\.id) { return true }
         if let requested = settings.refreshRequestedAt, cached.fetchedAt < requested { return true }
-        return now.timeIntervalSince(cached.fetchedAt) >= Self.minimumFetchInterval
+        // A minute early, in case the scheduled reload comes a little before its time.
+        let due = max(settings.refreshInterval.seconds - 60, Self.minimumFetchInterval)
+        return now.timeIntervalSince(cached.fetchedAt) >= due
     }
 
     /// Before the App Group, the widget kept its cache in its own container; that copy is no longer read.
