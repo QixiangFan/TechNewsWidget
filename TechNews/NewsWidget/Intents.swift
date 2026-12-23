@@ -119,6 +119,10 @@ struct OpenArticleIntent: AppIntent {
         PageStore.reuseCacheOnce(category.newsCategory)
         // Only web pages: the link comes from a feed.
         guard url.isWebAddress else { return .result() }
+        // The reload that follows shows the story dimmed.
+        if NewsSettings.load().dimsReadStories {
+            ReadStore.shared.markRead([url.absoluteString])
+        }
         await MainActor.run {
             _ = NSWorkspace.shared.open(url)
         }

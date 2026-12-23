@@ -41,7 +41,7 @@ rm -rf ~/Library/Group\ Containers/75QZKUC6RZ.com.qixiangfan.TechNews \
 
 ### Privacy
 
-TechNews has no account, no ads and no analytics. It connects to the news sources listed below, to the image hosts of their stories, and once a day to GitHub to look for a new version (which you can turn off). Translation runs on your Mac with Apple's Translation framework. The headlines, pictures and translations it keeps stay on your Mac, take less than 1 MB and are deleted after 3 days. The app and the widget run in the macOS App Sandbox: they can use the network and their own files, and nothing else on your Mac.
+TechNews has no account, no ads and no analytics. It connects to the news sources listed below, to the image hosts of their stories, and once a day to GitHub to look for a new version (which you can turn off). Translation runs on your Mac with Apple's Translation framework. The headlines, pictures and translations it keeps, and which stories you opened, stay on your Mac, take less than 1 MB and are deleted after 3 days. The app and the widget run in the macOS App Sandbox: they can use the network and their own files, and nothing else on your Mac.
 
 ### Widget
 
@@ -50,13 +50,13 @@ The widget comes in all four desktop sizes. Edit a widget to choose its category
 - **Headlines & Images** (default): pictures, summaries and a lead story. The small size shows one story over its photo, the medium size two stories, the large size a lead story and three more, and the extra-large size a lead story and four more. Summaries appear wherever there is room for them.
 - **Headlines Only**: as many titles as fit (3, 6, 8 or 16 per page).
 
-The ‹ and › buttons in the header turn to the previous and next page, wrapping around at either end, and clicking a story opens it in your browser. Stories without a picture show the outlet's monogram, the Hacker News category shows each story's rank, and GitHub stories show the owner's avatar. When macOS draws widgets in its monochrome or tinted style (for example while another app is in front), titles move off the photos so they stay legible.
+The ‹ and › buttons in the header turn to the previous and next page, wrapping around at either end, and clicking a story opens it in your browser. Stories you've opened turn gray, in the widgets and in the window, so the new ones stand out. Stories without a picture show the outlet's monogram, the Hacker News category shows each story's rank, and GitHub stories show the owner's avatar. When macOS draws widgets in its monochrome or tinted style (for example while another app is in front), titles move off the photos so they stay legible.
 
 ### App
 
 ![The TechNews window: a lead story over a grid of cards](docs/images/window-en.jpg)
 
-The app lays out the same news as a magazine front page: a lead story across the top and a grid of cards below. ⌘1–⌘5 switch categories and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a card to copy or share its link. A translated card shows the original title under the translation. Closing the window quits the app; the widgets keep updating on their own.
+The app lays out the same news as a magazine front page: a lead story across the top and a grid of cards below. ⌘1–⌘5 switch categories and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a card to mark it read or unread, or to copy or share its link. A translated card shows the original title under the translation. Closing the window quits the app; the widgets keep updating on their own.
 
 ### Settings
 
@@ -67,9 +67,10 @@ Open Settings with ⌘, or the gear button in the toolbar.
 - **Content**
   - **Translation** (on by default): when TechNews runs in Chinese, English stories show their titles and summaries in Chinese, in the widgets and in the window, where each card also shows the original title. When it runs in English, Chinese stories show in English. Translation runs on your Mac with Apple's Translation framework, using the Apple Intelligence models where they are available (macOS 26.4 or later), and nothing is sent anywhere. If the languages aren't on your Mac yet, a **Download…** button asks macOS for them. A few rules keep tech news readable: product names such as "Gemini 4 Argon" stay as they are instead of being translated word by word, Hacker News labels such as "Show HN" stay in English, and AI stays "AI". Machine translation still gets names and nuance wrong now and then, which is why the window keeps the original title. Muted words match the original and the translation. Turning translation off deletes the stored translations.
   - **Order**: **Top Stories First** (default) puts the stories that several outlets report on the first page, in the widgets and the window; **By Source** takes one story from each source in turn. No AI is involved: two headlines count as the same story when they share uncommon words such as "World Labs" or "GPT-6.1", which also works between Chinese and English titles. Being near the top of its own feed and being recent count too. Morning roundups can back up other stories but are never moved up themselves. Hacker News and GitHub keep their own ranking.
+  - **Reading**: **Dim stories you've read** (on by default) grays out the stories opened in the widgets or the window. Which stories you opened is kept on your Mac only, without their addresses, and deleted after 3 days; turning the setting off deletes it at once.
   - **Widget Sources**: turn individual sources on or off for the widgets, for example to leave Hacker News and GitHub out of the "All" mix. The app window always shows every source. A widget whose category has every source turned off says so.
   - **Muted Words**: hide stories whose title or summary mentions a word, in the widgets and in the window. English words match whole words (and their plural), so "AI" hides "AI chips" and "苹果发布AI新功能" but not "said" or "OpenAI"; Chinese words match anywhere.
-- **Storage**: how much space the widget cache takes (headlines, translations and pictures), and a button to clear it.
+- **Storage**: how much space the widget cache takes (headlines, translations, pictures and the stories you read), and a button to clear it.
 
 The app and the widget share these settings and the widget's cache through an App Group, `<Team ID>.com.qixiangfan.TechNews` (see the `.entitlements` files). The code reads the group from its own entitlements, so building with a different team needs no code changes.
 
@@ -175,7 +176,7 @@ rm -rf ~/Library/Group\ Containers/75QZKUC6RZ.com.qixiangfan.TechNews \
 
 ### 隐私
 
-TechNews 没有账号、没有广告，也不做任何统计。它只连接下面列出的新闻来源和这些资讯的图片地址，另外每天连接一次 GitHub 检查新版本（可以关闭）。翻译由苹果的 Translation 框架在本机完成。它保存的新闻、图片和译文只留在你的 Mac 上，一共不到 1 MB，3 天后自动删除。App 和小组件都运行在 macOS 的 App 沙盒里，只能联网和读写自己的文件，碰不到 Mac 上的其他东西。
+TechNews 没有账号、没有广告，也不做任何统计。它只连接下面列出的新闻来源和这些资讯的图片地址，另外每天连接一次 GitHub 检查新版本（可以关闭）。翻译由苹果的 Translation 框架在本机完成。它保存的新闻、图片、译文和已读记录只留在你的 Mac 上，一共不到 1 MB，3 天后自动删除。App 和小组件都运行在 macOS 的 App 沙盒里，只能联网和读写自己的文件，碰不到 Mac 上的其他东西。
 
 ### 小组件
 
@@ -184,13 +185,13 @@ TechNews 没有账号、没有广告，也不做任何统计。它只连接下�
 - **图文**（默认）：图片、摘要和头条。小号显示一条资讯，标题叠在照片上；中号显示两条；大号显示一条头条和另外三条；超大显示一条头条和另外四条。空间允许时，资讯下方会显示摘要。
 - **仅标题**：放下尽可能多的标题（每页 3、6、8 或 16 条）。
 
-点标题栏里的 ‹ 和 › 前后翻页，翻到头会接着从另一端开始；点资讯会在浏览器中打开。没有配图的资讯显示媒体的字标，Hacker News 分类显示每条的排名，GitHub 的资讯显示作者头像。macOS 用单色或着色样式显示小组件时（例如正在使用别的 App），标题会移到照片外面，保证看得清。
+点标题栏里的 ‹ 和 › 前后翻页，翻到头会接着从另一端开始；点资讯会在浏览器中打开。打开过的资讯会变灰，小组件和窗口都一样，新的资讯就更显眼。没有配图的资讯显示媒体的字标，Hacker News 分类显示每条的排名，GitHub 的资讯显示作者头像。macOS 用单色或着色样式显示小组件时（例如正在使用别的 App），标题会移到照片外面，保证看得清。
 
 ### 主 App
 
 ![TechNews 窗口：顶部是头条，下面是卡片网格](docs/images/window-zh.jpg)
 
-App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面是卡片网格。⌘1–⌘5 切换分类，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按卡片可以拷贝或分享链接。翻译过的卡片会在译文下方显示原标题。关闭窗口即退出 App，小组件会自己继续更新。
+App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面是卡片网格。⌘1–⌘5 切换分类，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按卡片可以标记为已读或未读，也可以拷贝或分享链接。翻译过的卡片会在译文下方显示原标题。关闭窗口即退出 App，小组件会自己继续更新。
 
 ### 设置
 
@@ -201,9 +202,10 @@ App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面�
 - **内容**
   - **翻译**（默认开启）：TechNews 以中文运行时，英文资讯的标题和摘要会显示成中文，小组件和窗口都生效，窗口里的卡片还会在下方显示原标题；以英文运行时，中文资讯会显示成英文。翻译由苹果的 Translation 框架在本机完成，有 Apple Intelligence 时使用它的模型（需要 macOS 26.4 或更高版本），不会把内容发送到任何地方。如果本机还没有对应的语言，可以点“下载…”让 macOS 下载。另外有几条规则让科技新闻更好读：“Gemini 4 Argon”这类产品名保持原样，不会被逐词翻译；“Show HN”这类 Hacker News 标签保留英文；AI 不会被译成“人工智能”。机器翻译仍会偶尔译错名称或语气，所以窗口里保留了原标题。屏蔽词同时匹配原文和译文。关闭翻译会删除已保存的译文。
   - **排序**：选“重要新闻优先”（默认）时，多家媒体都在报道的新闻会排到第一页，小组件和窗口都生效；选“按来源轮流”时，每个来源轮流取一条。这里不用 AI：两个标题共有“World Labs”“GPT-6.1”这类少见的词，就算作同一条新闻，中英文标题之间也能匹配上。在自己来源里排得越靠前、越新，也越靠前。“早报”一类的合集可以为别的新闻作证，但自己不会被提到前面。Hacker News 和 GitHub 保持它们自己的排名。
+  - **阅读**：“变灰显示读过的新闻”（默认开启）会把在小组件或窗口里打开过的资讯显示成灰色。打开过哪些资讯只记在你的 Mac 上，不保存网址，3 天后自动删除；关闭这个设置会立刻删除。
   - **小组件新闻来源**：单独打开或关闭小组件里的每个来源，比如让“全部”分类里不出现 Hacker News 和 GitHub。App 窗口始终显示全部来源。如果某个小组件所选分类的来源全被关闭，小组件上会给出提示。
   - **屏蔽词**：标题或摘要里含有屏蔽词的资讯，在小组件和窗口里都不显示。英文按整个单词匹配（包括复数），所以屏蔽“AI”会隐藏“AI chips”和“苹果发布AI新功能”，但不会隐藏“said”或“OpenAI”；中文词在任何位置出现都算。
-- **存储空间**：小组件缓存占用的空间（新闻列表、译文和图片），以及清除缓存的按钮。
+- **存储空间**：小组件缓存占用的空间（新闻列表、译文、图片和已读记录），以及清除缓存的按钮。
 
 App 和小组件通过 App Group（`<Team ID>.com.qixiangfan.TechNews`，见 `.entitlements` 文件）共享这些设置和小组件的缓存。代码从自身的 entitlements 里读取 App Group 名称，所以换成别的开发者团队编译时不用改代码。
 

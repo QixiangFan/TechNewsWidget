@@ -14,6 +14,9 @@ struct NewsEntry: TimelineEntry {
     var ranks: [String: Int] = [:]
     /// JPEG thumbnails of `items`, keyed by `NewsItem.id` (rich style only).
     var thumbnails: [String: Data] = [:]
+    /// The stories of `items` that were opened already (see `ReadStore`), which are shown dimmed. None while
+    /// Settings turn that off.
+    var readIDs: Set<String> = []
     /// When the headlines were downloaded; nil when nothing could be loaded.
     let fetchedAt: Date?
     /// Pages turned forward minus pages turned back since the headlines arrived, so it can pass
@@ -32,8 +35,9 @@ struct NewsEntry: TimelineEntry {
 /// extension; the last good result is kept in the small `NewsCache`, and the pictures
 /// of the page on screen in `ThumbnailStore`, both in the App Group so the app can clear them.
 /// Stories in the other language are translated here too, a few seconds' worth per refresh
-/// (see `StoryTranslation`). How often to download, which sources to use, which words to hide
-/// and whether to translate come from `NewsSettings`.
+/// (see `StoryTranslation`). Stories already opened are dimmed (see `ReadStore`). How often to
+/// download, which sources to use, which words to hide, whether to translate and whether to dim
+/// come from `NewsSettings`.
 struct NewsProvider: AppIntentTimelineProvider {
     /// Retry delay after a download failed completely.
     static let retryInterval: TimeInterval = 15 * 60
@@ -125,6 +129,11 @@ struct NewsProvider: AppIntentTimelineProvider {
         if !settings.translatesStories {
             TranslationStore.shared.removeAll()
         }
+        if settings.dimsReadStories {
+            ReadStore.shared.removeExpired(now: now)
+        } else {
+            ReadStore.shared.removeAll()
+        }
         let reuseCache = PageStore.consumeReuseCache(for: category)
         let cached = cache.load(category, now: now)
         let sources = settings.sources(for: category)
@@ -182,6 +191,7 @@ struct NewsProvider: AppIntentTimelineProvider {
             style: style,
             items: pageItems,
             ranks: category.showsRanks ? Self.ranks(of: pageItems, in: allItems) : [:],
+            readIDs: settings.dimsReadStories ? ReadStore.shared.readIDs(among: pageItems.map(\.id)) : [],
             fetchedAt: news?.fetchedAt,
             position: position,
             page: page,

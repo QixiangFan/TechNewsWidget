@@ -191,6 +191,17 @@
         }
       }
     },
+    "Read" : {
+      "comment" : "VoiceOver: a story that was opened already",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已读"
+          }
+        }
+      }
+    },
     "Select Category" : {
       "localizations" : {
         "zh-Hans" : {

@@ -279,6 +279,16 @@
         }
       }
     },
+    "Dim stories you've read" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "变灰显示读过的新闻"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "zh-Hans" : {
@@ -519,6 +529,26 @@
         }
       }
     },
+    "Mark as Read" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标记为已读"
+          }
+        }
+      }
+    },
+    "Mark as Unread" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标记为未读"
+          }
+        }
+      }
+    },
     "Move TechNews to the Applications folder first" : {
       "localizations" : {
         "zh-Hans" : {
@@ -679,6 +709,37 @@
         }
       }
     },
+    "Read" : {
+      "comment" : "VoiceOver: a story that was opened already",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已读"
+          }
+        }
+      }
+    },
+    "Read stories" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已读记录"
+          }
+        }
+      }
+    },
+    "Reading" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阅读"
+          }
+        }
+      }
+    },
     "Ready. Stories are translated on this Mac." : {
       "localizations" : {
         "zh-Hans" : {
@@ -809,6 +870,16 @@
         }
       }
     },
+    "Stories you open in the widgets or the TechNews window turn gray. Which ones you opened is kept on this Mac only and deleted after 3 days." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在小组件或 TechNews 窗口里打开过的新闻会变灰。打开过哪些新闻只记在这台 Mac 上，3 天后自动删除。"
+          }
+        }
+      }
+    },
     "Story order" : {
       "localizations" : {
         "zh-Hans" : {
@@ -919,12 +990,12 @@
         }
       }
     },
-    "The widgets then download fresh headlines and pictures, and translate them again." : {
+    "The widgets then download fresh headlines and pictures, translate them again and forget which stories you read." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "之后小组件会重新下载新闻和图片，并重新翻译。"
+            "value" : "之后小组件会重新下载新闻和图片、重新翻译，并忘掉你读过哪些新闻。"
           }
         }
       }

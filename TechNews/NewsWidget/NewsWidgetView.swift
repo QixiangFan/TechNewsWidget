@@ -236,7 +236,10 @@ struct WidgetBackdrop: View {
 
     var body: some View {
         if let photo = entry.heroPhoto(in: context) {
+            let isRead = entry.items.first.map { entry.readIDs.contains($0.id) } == true
             FilledImage(image: photo)
+                .saturation(isRead ? ReadStyle.photoSaturation : 1)
+                .overlay(.black.opacity(isRead ? ReadStyle.photoDimming : 0))
                 .overlay {
                     LinearGradient(stops: [
                         .init(color: .black.opacity(0.5), location: 0),

@@ -30,15 +30,17 @@ struct CompactLayout: View {
     }
 
     private func row(_ item: NewsItem) -> some View {
-        Button(intent: OpenArticleIntent(url: item.url, category: entry.category)) {
+        let isRead = entry.readIDs.contains(item.id)
+        return Button(intent: OpenArticleIntent(url: item.url, category: entry.category)) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(title(for: item))
+                Text(title(for: item, isRead: isRead))
                     .font(titleFont)
+                    .foregroundStyle(ReadStyle.title(isRead))
                     .lineLimit(titleLines)
                 if showsDetail, let detail = [item.detail, item.summary].compactMap({ $0 }).joined(separator: " · ").nonEmpty {
                     Text(detail)
                         .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ReadStyle.summary(isRead))
                         .lineLimit(1)
                 }
             }
@@ -46,14 +48,16 @@ struct CompactLayout: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .readAccessibilityValue(isRead)
     }
 
-    /// Prefixes the outlet's name in its color when the category mixes several sources.
-    private func title(for item: NewsItem) -> AttributedString {
+    /// Prefixes the outlet's name in its color, faded once the story was opened, when the category mixes
+    /// several sources.
+    private func title(for item: NewsItem, isRead: Bool) -> AttributedString {
         let title = AttributedString(item.title)
         guard entry.category.mixesSources, !context.isSmall else { return title }
         var source = AttributedString(SourceStyle.name(for: item.sourceID) + "  ")
-        source.foregroundColor = SourceStyle.color(for: item.sourceID)
+        source.foregroundColor = SourceStyle.color(for: item.sourceID).opacity(isRead ? ReadStyle.fadedOpacity : 1)
         source.font = titleFont.weight(.bold)
         return source + title
     }

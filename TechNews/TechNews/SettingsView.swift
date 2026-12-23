@@ -259,6 +259,7 @@ private struct ContentSettings: View {
     @AppStorage(NewsSettings.Key.hiddenSources, store: AppGroup.defaults) private var hiddenSources = ""
     @AppStorage(NewsSettings.Key.mutedWords, store: AppGroup.defaults) private var mutedWords = ""
     @AppStorage(NewsSettings.Key.storyOrder, store: AppGroup.defaults) private var storyOrder = StoryOrder.standard
+    @AppStorage(NewsSettings.Key.dimsReadStories, store: AppGroup.defaults) private var dimsReadStories = true
 
     var body: some View {
         Form {
@@ -280,6 +281,14 @@ private struct ContentSettings: View {
                 Text("Order")
             } footer: {
                 Text("Top Stories First puts the stories that several outlets report on the first page. Applies to the widgets and the TechNews window.")
+                    .settingsFooter()
+            }
+            Section {
+                Toggle("Dim stories you've read", isOn: $dimsReadStories)
+            } header: {
+                Text("Reading")
+            } footer: {
+                Text("Stories you open in the widgets or the TechNews window turn gray. Which ones you opened is kept on this Mac only and deleted after 3 days.")
                     .settingsFooter()
             }
             Section {
@@ -312,6 +321,12 @@ private struct ContentSettings: View {
         .onChange(of: hiddenSources) { WidgetReloader.reloadSoon() }
         .onChange(of: mutedWords) { WidgetReloader.reloadSoon() }
         .onChange(of: storyOrder) { WidgetReloader.reloadSoon() }
+        .onChange(of: dimsReadStories) {
+            if !dimsReadStories {
+                ReadingHistory.shared.removeAll()
+            }
+            WidgetReloader.reloadSoon()
+        }
     }
 
     private func isShown(_ source: NewsSource) -> Binding<Bool> {
@@ -522,6 +537,7 @@ private struct StorageSettings: View {
                     Text("\(usage.thumbnailCount) thumbnails")
                 }
                 LabeledContent("Translations", value: Self.bytes(usage.translationBytes))
+                LabeledContent("Read stories", value: Self.bytes(usage.readBytes))
                 LabeledContent("Total") {
                     Text(Self.bytes(usage.totalBytes))
                         .fontWeight(.semibold)
@@ -539,7 +555,7 @@ private struct StorageSettings: View {
                         .disabled(usage.totalBytes == 0)
                 } label: {
                     Text("Clear the widget cache")
-                    Text("The widgets then download fresh headlines and pictures, and translate them again.")
+                    Text("The widgets then download fresh headlines and pictures, translate them again and forget which stories you read.")
                 }
                 if clearFailed {
                     Text("Some files couldn't be deleted. Try again in a moment.")
@@ -559,6 +575,7 @@ private struct StorageSettings: View {
 
     private func clear() {
         clearFailed = !NewsCache.shared.removeAll()
+        ReadingHistory.shared.removeAll()
         withAnimation {
             usage = NewsCache.shared.usage()
         }

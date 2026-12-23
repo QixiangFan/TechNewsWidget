@@ -19,6 +19,9 @@ nonisolated struct NewsSettings {
         /// Whether stories in the other language are shown translated (see `StoryTranslation`), in the widgets
         /// and the window. On unless turned off.
         static let translatesStories = "translatesStories"
+        /// Whether stories opened in the widgets or the window are shown dimmed (see `ReadStore`). On unless
+        /// turned off.
+        static let dimsReadStories = "dimsReadStories"
         /// Whether the app looks for a newer release once a day (app only, see `UpdateChecker`). On unless turned off.
         static let checksForUpdates = "checksForUpdates"
         /// When the app last looked for a newer release (app only).
@@ -31,6 +34,7 @@ nonisolated struct NewsSettings {
     var storyOrder: StoryOrder
     var refreshRequestedAt: Date?
     var translatesStories: Bool
+    var dimsReadStories: Bool
 
     static func load(from defaults: UserDefaults = AppGroup.defaults) -> NewsSettings {
         NewsSettings(
@@ -39,7 +43,8 @@ nonisolated struct NewsSettings {
             mutedWords: lines(defaults.string(forKey: Key.mutedWords) ?? ""),
             storyOrder: defaults.string(forKey: Key.storyOrder).flatMap(StoryOrder.init) ?? .standard,
             refreshRequestedAt: defaults.object(forKey: Key.refreshRequestedAt) as? Date,
-            translatesStories: defaults.object(forKey: Key.translatesStories) as? Bool ?? true
+            translatesStories: defaults.object(forKey: Key.translatesStories) as? Bool ?? true,
+            dimsReadStories: defaults.object(forKey: Key.dimsReadStories) as? Bool ?? true
         )
     }
 

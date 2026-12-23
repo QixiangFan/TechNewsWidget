@@ -1,3 +1,4 @@
+import AppKit
 import NewsKit
 import SwiftUI
 
@@ -7,8 +8,9 @@ import SwiftUI
 /// Stories that mention a muted word are left out. The window starts from the widgets' cache and
 /// downloads headlines again once they are older than the refresh interval chosen in Settings.
 /// Stories in the other language show their translation, with the original title under it
-/// (see `StoryTranslation`). The first time TechNews opens, the welcome sheet explains how to add a widget,
-/// and the status bar points to a newer release when `UpdateChecker` finds one.
+/// (see `StoryTranslation`). Stories opened here or in a widget are dimmed (see `ReadingHistory`). The first time
+/// TechNews opens, the welcome sheet explains how to add a widget, and the status bar points to a newer release when
+/// `UpdateChecker` finds one.
 struct ContentView: View {
     @AppStorage(NewsSettings.Key.mutedWords, store: AppGroup.defaults) private var mutedWords = ""
     @AppStorage(NewsSettings.Key.refreshInterval, store: AppGroup.defaults) private var refreshInterval = RefreshInterval.standard
@@ -24,6 +26,7 @@ struct ContentView: View {
     @State private var revealedCategory: NewsCategory?
 
     private let service = NewsService()
+    private let history = ReadingHistory.shared
     private static let margin: CGFloat = 32
     private static let topID = "top"
     private let columns = [GridItem(.adaptive(minimum: 250, maximum: 420), spacing: 20, alignment: .top)]
@@ -84,6 +87,7 @@ struct ContentView: View {
             if results[category].map(isOutdated) ?? true {
                 await load(category)
             }
+            reloadReadStories()
             // The new cards are laid out hidden first, then play their entrance.
             try? await Task.sleep(for: .milliseconds(40))
             revealedCategory = category
@@ -98,7 +102,12 @@ struct ContentView: View {
                 if loadingCategory == nil, results[category].map(isOutdated) == true {
                     await load(category)
                 }
+                reloadReadStories()
             }
+        }
+        // The widgets mark the stories opened in them while TechNews is in the background.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            reloadReadStories()
         }
     }
 
@@ -149,13 +158,14 @@ struct ContentView: View {
         let reservesDetail = stories.contains { $0.item.detail != nil }
         let reservesOriginal = stories.contains { $0.item.originalTitle != nil }
         return VStack(alignment: .leading, spacing: 26) {
-            HeroCard(item: hero.item, showsSource: category.mixesSources, rank: rank(hero.index))
+            HeroCard(item: hero.item, showsSource: category.mixesSources, rank: rank(hero.index),
+                     isRead: history.isRead(hero.item))
                 .modifier(Reveal(index: 0, isShown: isShown))
             LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { position, card in
                     StoryCard(item: card.item, showsSource: category.mixesSources, rank: rank(card.index),
                               reservesSummary: reservesSummary, reservesDetail: reservesDetail,
-                              reservesOriginal: reservesOriginal)
+                              reservesOriginal: reservesOriginal, isRead: history.isRead(card.item))
                         .modifier(Reveal(index: position + 1, isShown: isShown))
                         .scrollTransition(.animated(.smooth)) { content, phase in
                             content
@@ -227,6 +237,12 @@ struct ContentView: View {
                                            failedSourceIDs: result.failedSourceIDs, fetchedAt: Date())
         }
         loadingCategory = nil
+        reloadReadStories()
+    }
+
+    /// Picks up the stories of the shown category that were opened, also in the widgets.
+    private func reloadReadStories() {
+        history.reload(among: results[category]?.items ?? [])
     }
 
     /// The widget's cached headlines, so opening the window doesn't download what a widget just did.

@@ -2,23 +2,28 @@ import AppKit
 import NewsKit
 import SwiftUI
 
-// The main window's cards. A click opens the article in the default browser; the context menu
-// also copies or shares the link.
+// The main window's cards. A click opens the article in the default browser and marks it read (see
+// `ReadingHistory`); the context menu also marks it read or unread, and copies or shares the link.
 
 /// The first story with a photo, across the full width, its title set on the picture.
 struct HeroCard: View {
     let item: NewsItem
     let showsSource: Bool
     var rank: Int?
+    /// Opened already: the picture loses most of its color and the text dims (see `ReadStyle`).
+    var isRead = false
 
     @Environment(\.openURL) private var openURL
     @State private var isHovered = false
 
     var body: some View {
         Button {
+            ReadingHistory.shared.markRead(item)
             openURL(item.url)
         } label: {
             HeroBackdrop(item: item, rank: rank)
+                .saturation(isRead ? ReadStyle.photoSaturation : 1)
+                .overlay(.black.opacity(isRead ? ReadStyle.photoDimming : 0))
                 .scaleEffect(isHovered ? 1.025 : 1)
                 .overlay {
                     LinearGradient(stops: [
@@ -53,6 +58,7 @@ struct HeroCard: View {
                                 .lineLimit(2)
                         }
                     }
+                    .opacity(isRead ? ReadStyle.photoTextOpacity : 1)
                     .frame(maxWidth: 760, alignment: .leading)
                     .padding(32)
                 }
@@ -63,6 +69,7 @@ struct HeroCard: View {
         }
         .buttonStyle(PressableStyle())
         .linkPointer()
+        .readAccessibilityValue(isRead)
         .onHover { isHovered = $0 }
         .animation(.spring(response: 0.45, dampingFraction: 0.8), value: isHovered)
         .contextMenu { StoryMenu(item: item) }
@@ -81,16 +88,22 @@ struct StoryCard: View {
     var reservesDetail = false
     /// Keeps room for the original title of a translation for the same reason.
     var reservesOriginal = false
+    /// Opened already: a gray title next to a faded picture (see `ReadStyle`).
+    var isRead = false
 
     @Environment(\.openURL) private var openURL
     @State private var isHovered = false
 
     var body: some View {
         Button {
+            ReadingHistory.shared.markRead(item)
             openURL(item.url)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 CardCover(item: item, rank: rank)
+                    // Fades the cover as one picture, so the placeholder behind a photo doesn't show through.
+                    .compositingGroup()
+                    .opacity(isRead ? ReadStyle.fadedOpacity : 1)
                     .scaleEffect(isHovered ? 1.06 : 1)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .clipped()
@@ -102,13 +115,13 @@ struct StoryCard: View {
                         CardTitle(title: " ", originalTitle: reservesOriginal ? " " : nil, design: titleDesign,
                                   reservesSpace: true)
                             .hidden()
-                        CardTitle(title: item.title, originalTitle: item.originalTitle, design: titleDesign)
+                        CardTitle(title: item.title, originalTitle: item.originalTitle, design: titleDesign, isRead: isRead)
                     }
                     if item.summary != nil || reservesSummary {
                         // An empty string would collapse; a space keeps the reserved lines.
                         Text(item.summary ?? " ")
                             .font(.system(size: 12.5))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(ReadStyle.summary(isRead))
                             .lineLimit(3, reservesSpace: true)
                     }
                     if let detail = item.detail {
@@ -134,6 +147,7 @@ struct StoryCard: View {
         }
         .buttonStyle(PressableStyle())
         .linkPointer()
+        .readAccessibilityValue(isRead)
         .onHover { isHovered = $0 }
         .animation(.spring(response: 0.35, dampingFraction: 0.78), value: isHovered)
         .contextMenu { StoryMenu(item: item) }
@@ -149,12 +163,14 @@ private struct CardTitle: View {
     let title: String
     let originalTitle: String?
     let design: Font.Design
+    var isRead = false
     var reservesSpace = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(.system(size: 15, weight: .semibold, design: design))
+                .foregroundStyle(ReadStyle.title(isRead))
                 .lineLimit(3, reservesSpace: reservesSpace)
             if let originalTitle {
                 Text(originalTitle)
@@ -319,10 +335,23 @@ struct DetailChips: View {
 struct StoryMenu: View {
     let item: NewsItem
     @Environment(\.openURL) private var openURL
+    @AppStorage(NewsSettings.Key.dimsReadStories, store: AppGroup.defaults) private var dimsReadStories = true
 
     var body: some View {
         Button("Open in Browser", systemImage: "safari") {
+            ReadingHistory.shared.markRead(item)
             openURL(item.url)
+        }
+        if dimsReadStories {
+            if ReadingHistory.shared.isRead(item) {
+                Button("Mark as Unread", systemImage: "circle") {
+                    ReadingHistory.shared.markUnread(item)
+                }
+            } else {
+                Button("Mark as Read", systemImage: "checkmark.circle") {
+                    ReadingHistory.shared.markRead(item)
+                }
+            }
         }
         Button("Copy Link", systemImage: "link") {
             NSPasteboard.general.clearContents()

@@ -15,7 +15,7 @@ struct RichLayout: View {
     let context: WidgetContext
 
     var body: some View {
-        let stories = entry.items.map { Story(item: $0, rank: entry.ranks[$0.id]) }
+        let stories = entry.items.map { Story(item: $0, rank: entry.ranks[$0.id], isRead: entry.readIDs.contains($0.id)) }
         switch context.family {
         case .systemSmall:
             if let story = stories.first {
@@ -55,10 +55,11 @@ struct RichLayout: View {
     }
 }
 
-/// An item with its position in a ranked category.
+/// An item with its position in a ranked category, and whether it was opened already.
 struct Story: Identifiable {
     let item: NewsItem
     let rank: Int?
+    var isRead = false
 
     var id: String { item.id }
 }
@@ -95,6 +96,7 @@ struct SmallStory: View {
                             WidgetArtwork(item: item, data: entry.thumbnails[item.id], rank: story.rank,
                                           cornerRadius: 9)
                                 .frame(width: 38, height: 38)
+                                .opacity(story.isRead ? ReadStyle.fadedOpacity : 1)
                             Byline(item: item, showsSource: entry.category.mixesSources)
                         }
                         ViewThatFits(in: .vertical) {
@@ -111,12 +113,13 @@ struct SmallStory: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .readAccessibilityValue(story.isRead)
     }
 
     private func photoTitle(size: CGFloat, lineLimit: Int?) -> some View {
         Text(item.title)
             .font(.system(size: size, weight: .bold, design: item.headlineDesign))
-            .foregroundStyle(.white)
+            .foregroundStyle(.white.opacity(story.isRead ? ReadStyle.photoTextOpacity : 1))
             .lineLimit(lineLimit)
             .fixedSize(horizontal: false, vertical: true)
             .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
@@ -128,12 +131,13 @@ struct SmallStory: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.title)
                 .font(.system(size: titleSize, weight: .semibold, design: item.headlineDesign))
+                .foregroundStyle(ReadStyle.title(story.isRead))
                 .lineLimit(titleLimit)
                 .fixedSize(horizontal: false, vertical: true)
             if summaryLines > 0, let summary = item.summary {
                 Text(summary)
                     .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ReadStyle.summary(story.isRead))
                     .lineLimit(summaryLines)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -163,15 +167,16 @@ struct LeadStory: View {
                 } else {
                     WidgetArtwork(item: item, data: entry.thumbnails[item.id], rank: story.rank, cornerRadius: 10)
                         .frame(maxHeight: .infinity)
+                        .opacity(story.isRead ? ReadStyle.fadedOpacity : 1)
                     VStack(alignment: .leading, spacing: 3) {
                         Kicker(item: item, showsSource: entry.category.mixesSources)
-                        title.foregroundStyle(.primary)
+                        title.foregroundStyle(ReadStyle.title(story.isRead))
                     }
                 }
                 if summaryLines > 0, let summary = item.summary {
                     Text(summary)
                         .font(.system(size: titleSize - 3))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ReadStyle.summary(story.isRead))
                         .lineLimit(summaryLines)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -180,6 +185,7 @@ struct LeadStory: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .readAccessibilityValue(story.isRead)
     }
 
     private var photo: NSImage? {
@@ -195,6 +201,8 @@ struct LeadStory: View {
     private func cover(_ photo: NSImage) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         return FilledImage(image: photo)
+            .saturation(story.isRead ? ReadStyle.photoSaturation : 1)
+            .overlay(.black.opacity(story.isRead ? ReadStyle.photoDimming : 0))
             .overlay {
                 LinearGradient(stops: [
                     .init(color: .black.opacity(0), location: 0.3),
@@ -205,7 +213,7 @@ struct LeadStory: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Kicker(item: item, showsSource: entry.category.mixesSources, onPhoto: true)
                     title
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.white.opacity(story.isRead ? ReadStyle.photoTextOpacity : 1))
                         .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
                 }
                 .padding(.horizontal, 11)
@@ -230,6 +238,7 @@ struct RichRow: View {
             HStack(alignment: .top, spacing: 10) {
                 WidgetArtwork(item: item, data: entry.thumbnails[item.id], rank: story.rank, cornerRadius: 7)
                     .frame(width: artworkSize.width, height: artworkSize.height)
+                    .opacity(story.isRead ? ReadStyle.fadedOpacity : 1)
                 // The first variant that fits the row's height wins, so a short title leaves room
                 // for two lines of summary and a long one for none.
                 ViewThatFits(in: .vertical) {
@@ -243,6 +252,7 @@ struct RichRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .readAccessibilityValue(story.isRead)
     }
 
     private func text(summaryLines: Int) -> some View {
@@ -250,12 +260,13 @@ struct RichRow: View {
             Kicker(item: item, showsSource: entry.category.mixesSources)
             Text(item.title)
                 .font(.system(size: titleSize, weight: .semibold))
+                .foregroundStyle(ReadStyle.title(story.isRead))
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             if summaryLines > 0, let summary = item.summary {
                 Text(summary)
                     .font(.system(size: titleSize - 1.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ReadStyle.summary(story.isRead))
                     .lineLimit(summaryLines)
                     .fixedSize(horizontal: false, vertical: true)
             }

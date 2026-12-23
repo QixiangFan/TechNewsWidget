@@ -24,6 +24,9 @@ public enum CacheLimits {
     /// Hard cap for the translations file of one language (see `TranslationStore`), typically 10–30 KB;
     /// the translations used least recently are dropped first.
     public static let maxTranslationBytes = 48 * 1024
+    /// Hard cap for the record of opened stories (see `ReadStore`), about 400 of them; the stories opened
+    /// longest ago are dropped first.
+    public static let maxReadBytes = 16 * 1024
 }
 
 public struct CachedNews: Codable, Sendable {
@@ -50,10 +53,12 @@ public struct CacheUsage: Equatable, Sendable {
     public var thumbnailBytes = 0
     public var thumbnailCount = 0
     public var translationBytes = 0
+    /// The record of opened stories (see `ReadStore`).
+    public var readBytes = 0
     /// When the newest headlines were saved; nil when there are none.
     public var lastSaved: Date?
 
-    public var totalBytes: Int { headlineBytes + thumbnailBytes + translationBytes }
+    public var totalBytes: Int { headlineBytes + thumbnailBytes + translationBytes + readBytes }
 
     public init() {}
 }
@@ -126,8 +131,8 @@ public struct NewsCache: Sendable {
         return data
     }
 
-    /// Sizes of the headline files, of the thumbnails in the `thumbs` folder (see `ThumbnailStore`) and of
-    /// the translations (see `TranslationStore`).
+    /// Sizes of the headline files, of the thumbnails in the `thumbs` folder (see `ThumbnailStore`), of
+    /// the translations (see `TranslationStore`) and of the record of opened stories (see `ReadStore`).
     public func usage() -> CacheUsage {
         var usage = CacheUsage()
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
@@ -146,12 +151,15 @@ public struct NewsCache: Sendable {
                 }
             } else if url.lastPathComponent.hasPrefix(TranslationStore.filePrefix), url.pathExtension == "json" {
                 usage.translationBytes += values.fileSize ?? 0
+            } else if url.lastPathComponent == ReadStore.fileName {
+                usage.readBytes += values.fileSize ?? 0
             }
         }
         return usage
     }
 
-    /// Deletes every cached headline, thumbnail and translation. Returns false if something could not be deleted.
+    /// Deletes every cached headline, thumbnail and translation, and the record of opened stories.
+    /// Returns false if something could not be deleted.
     @discardableResult
     public func removeAll() -> Bool {
         guard FileManager.default.fileExists(atPath: directory.path) else { return true }

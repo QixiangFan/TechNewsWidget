@@ -35,3 +35,8 @@ extension ThumbnailStore {
     nonisolated static let shared = ThumbnailStore(
         directory: AppGroup.cacheDirectory.appendingPathComponent("thumbs", isDirectory: true))
 }
+
+extension ReadStore {
+    /// The stories opened in the widgets and the app, next to the widget's headlines.
+    nonisolated static let shared = ReadStore(directory: AppGroup.cacheDirectory)
+}
