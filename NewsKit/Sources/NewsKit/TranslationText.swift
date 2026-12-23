@@ -79,15 +79,39 @@ public enum TranslationText {
         }
     }
 
-    /// The product names of `source` (see `productNames(in:)`) whose name is missing from `translation`,
-    /// such as "Gemini 4 Argon" from "双子座4氩". `StoryTranslator` translates those again with the names marked
-    /// to stay as they are; marking them every time would cost grammar ("在单个GPU上运行" lost its "在") and
-    /// break amounts of money.
-    public static func productNames(in source: String, missingFrom translation: String) -> [Range<String.Index>] {
-        productNames(in: source).filter { range in
-            let name = source[range].prefix { $0 != " " }
-            return translation.range(of: name, options: .caseInsensitive) == nil
+    // MARK: Company names
+
+    /// Names of companies and products that are ordinary words too ("Friend’s AI pendant" became "朋友的AI吊坠"),
+    /// where the text uses them as names. They come from the list `namesThatAreWords`, because the models get most other
+    /// names right, often with their Chinese name (谷歌, 星舰), and those should stay translated. A word in the list
+    /// counts as a name when it is capitalized in the middle of a sentence, or starts one and is followed by "’s" or by
+    /// what looks like a verb ("Cognition brings"). In Titles Written Like This a capital says nothing, so only the
+    /// start of a sentence counts there.
+    public static func companyNames(in text: String) -> [Range<String.Index>] {
+        let capitalsMeanNames = isSentenceCase(text)
+        return companyNamePattern.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+            guard let range = Range(match.range, in: text) else { return nil }
+            let name = String(text[range])
+            if name.contains(" ") { return range }
+            let before = text[..<range.lowerBound].last { !$0.isWhitespace && !"\"'“‘(".contains($0) }
+            let startsSentence = before.map { ".!?:;|—–…".contains($0) } ?? true
+            guard startsSentence else { return capitalsMeanNames ? range : nil }
+            guard !namesNeverFirst.contains(name) else { return nil }
+            return text[range.upperBound...].range(of: verbOrPossessive, options: .regularExpression) != nil ? range : nil
         }
+    }
+
+    /// The product and company names of `source` that are missing from `translation`, such as "Gemini 4 Argon" from
+    /// "双子座4氩". `StoryTranslator` translates those again with the names marked to stay as they are; marking them
+    /// every time would cost grammar ("在单个GPU上运行" lost its "在") and break amounts of money.
+    public static func names(in source: String, missingFrom translation: String) -> [Range<String.Index>] {
+        let products = productNames(in: source)
+        let companies = companyNames(in: source).filter { company in !products.contains { $0.overlaps(company) } }
+        let missingProducts = products.filter { range in
+            translation.range(of: source[range].prefix { $0 != " " }, options: .caseInsensitive) == nil
+        }
+        let missingCompanies = companies.filter { translation.range(of: source[$0], options: .caseInsensitive) == nil }
+        return (missingProducts + missingCompanies).sorted { $0.lowerBound < $1.lowerBound }
     }
 
     // MARK: Summaries cut short
@@ -143,4 +167,41 @@ public enum TranslationText {
         "january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
         "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
     ]
+
+    /// True when most of the longer words after the first are lowercase, as The Verge, TechCrunch and Ars Technica
+    /// write their titles and everybody writes summaries.
+    private static func isSentenceCase(_ text: String) -> Bool {
+        let words: [Substring] = text.split { !$0.isLetter }
+        let longWords = words.dropFirst().filter { $0.count >= 4 }
+        return longWords.filter { $0.first?.isLowercase == true }.count * 2 > longWords.count
+    }
+
+    /// Right after a name: "’s", or a lowercase word that can only be a verb after a noun without an article.
+    private static let verbOrPossessive = #"^(?:['’]s\b| (?:[a-z]{2,}s|has|will|just|now|can|says|may|plans|wants|launched|raised|acquired|announced|introduced|released)\b)"#
+
+    /// Words that start ordinary sentences with a verb after them ("Nothing beats…").
+    private static let namesNeverFirst: Set<String> = ["Nothing", "Things", "Match", "Go", "Block", "Scale", "Switch"]
+
+    /// Names in tech news that the models take for ordinary words. Those that Chinese readers know by a Chinese name,
+    /// such as Apple (苹果) or Oracle (甲骨文), don't belong here. Those of two words are always names.
+    private static let namesThatAreWords = [
+        // AI
+        "Character", "Claude", "Codex", "Cognition", "Copilot", "Cursor", "Figure", "Friend", "Gemini", "Glean", "Harvey",
+        "Humane", "Lovable", "Muse", "Operator", "Perplexity", "Physical Intelligence", "Rabbit", "Reflection", "Runway",
+        "Safe Superintelligence", "Scale", "Sierra", "Thinking Machines", "Windsurf", "World Labs",
+        // Apps and services
+        "Arc", "Bear", "Block", "Bluesky", "Bumble", "Canvas", "Discord", "Ghost", "Hacker News", "Hinge", "Linear", "Loom",
+        "Match", "Medium", "Notion", "Obsidian", "Plaid", "Ramp", "Signal", "Slack", "Snap", "Snowflake", "Square", "Steam",
+        "Stripe", "Threads", "Toast", "Wise", "Zoom",
+        // Things to buy
+        "Aurora", "Boom", "Echo", "Framework", "Lucid", "Nest", "Nothing", "Pixel", "Ring", "Scout", "Slate", "Surface", "Switch",
+        // Space and defense
+        "Astra", "Firefly", "Relativity Space", "Rocket Lab", "Shield AI",
+        // Programming
+        "Bun", "Curl", "Docker", "Rust", "Swift", "Zed",
+    ]
+
+    /// Whole words only: not "Ring" in "Rings", nor in "Ring-shaped".
+    private static let companyNamePattern = try! NSRegularExpression(
+        pattern: #"(?<![\w-])(?:"# + namesThatAreWords.sorted { $0.count > $1.count }.joined(separator: "|") + #")(?![\w-])"#)
 }

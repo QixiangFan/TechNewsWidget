@@ -69,7 +69,7 @@ public actor StoryTranslator {
     }
 
     /// One text with `TranslationText`'s fixes: a Hacker News label stays as it is, a word cut off at the end
-    /// of a summary is left out, and a product name the model translated word by word is kept by translating
+    /// of a summary is left out, and a product or company name the model translated word by word is kept by translating
     /// once more with the name marked to stay.
     private func translate(_ text: String) async throws -> String? {
         let split = TranslationText.splitPostType(text)
@@ -78,7 +78,7 @@ public actor StoryTranslator {
             body = TranslationText.droppingCutWord(body)
         }
         var translation = try await session.translate(body).targetText
-        let missingNames = TranslationText.productNames(in: body, missingFrom: translation)
+        let missingNames = TranslationText.names(in: body, missingFrom: translation)
         if !missingNames.isEmpty {
             var marked = AttributedString(body)
             for range in missingNames {

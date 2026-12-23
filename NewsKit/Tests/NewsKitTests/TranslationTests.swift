@@ -74,8 +74,8 @@ private func temporaryDirectory() -> URL {
 
     @Test func noticesProductNamesLostInTranslation() {
         let lost = "Gemini 4 Argon"
-        #expect(TranslationText.productNames(in: lost, missingFrom: "双子座4氩").map { String(lost[$0]) } == [lost])
-        #expect(TranslationText.productNames(in: "Meta's Llama 4 Scout runs on a single GPU",
+        #expect(TranslationText.names(in: lost, missingFrom: "双子座4氩").map { String(lost[$0]) } == [lost])
+        #expect(TranslationText.names(in: "Meta's Llama 4 Scout runs on a single GPU",
                                              missingFrom: "Meta的Llama 4 Scout在单个GPU上运行").isEmpty)
     }
 
@@ -222,5 +222,31 @@ private func temporaryDirectory() -> URL {
         let json = try #require(String(data: data, encoding: .utf8))
         #expect(json.contains("Why the Bronze Age Collapsed"))
         #expect(!json.contains("青铜时代为何崩溃"))
+    }
+
+    @Test(arguments: [
+        // From the real feeds.
+        ("Friend’s AI pendant now does errands — for a whopping $999 a month", ["Friend"]),
+        ("Cognition brings its AI coding agent Devin to iPhone and iPad", ["Cognition"]),
+        ("Have your Muse talk to my Muse, and we’ll get something on the calendar", ["Muse", "Muse"]),
+        ("Undocumented Hacker News Features", ["Hacker News"]),
+        ("Slate starts truck production, says deliveries will start in 2026", ["Slate"]),
+        ("I spent a week with the new phone from Nothing", ["Nothing"]),
+        // Ordinary words, also where titles capitalize everything.
+        ("A friend in need", []), ("Nothing beats a good keyboard", []), ("Switch to a password manager today", []),
+        ("How to Find a Friend in a Big City", []), ("Signal processing for beginners", []), ("The Lord of the Rings turns 25", []),
+        ("Google blames ‘editorial lapse’ for deleted blog post on AI search", []),
+    ])
+    func findsCompanyNamesThatAreWords(_ title: String, _ names: [String]) {
+        #expect(TranslationText.companyNames(in: title).map { String(title[$0]) } == names)
+    }
+
+    @Test func asksAgainOnlyForNamesThatWereLost() {
+        let title = "Friend’s AI pendant is now $999 per month"
+        #expect(TranslationText.names(in: title, missingFrom: "朋友的AI吊坠现在每月999美元").map { String(title[$0]) } == ["Friend"])
+        #expect(TranslationText.names(in: title, missingFrom: "Friend的AI吊坠现在每月999美元").isEmpty)
+        // A product name already covers its company.
+        let product = "Google says Gemini 4 Argon is here for everyone"
+        #expect(TranslationText.names(in: product, missingFrom: "谷歌表示双子座4氩来了").map { String(product[$0]) } == ["Gemini 4 Argon"])
     }
 }
