@@ -5,5 +5,6 @@ import WidgetKit
 struct NewsWidgetBundle: WidgetBundle {
     var body: some Widget {
         NewsWidget()
+        DigestWidget()
     }
 }

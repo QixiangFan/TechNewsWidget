@@ -1,6 +1,7 @@
 import AppIntents
 import AppKit
 import NewsKit
+import WidgetKit
 
 /// Category choices shown when the user edits a widget.
 enum CategoryOption: String, AppEnum {
@@ -181,6 +182,10 @@ struct OpenArticleIntent: AppIntent {
         // The reload that follows shows the story dimmed.
         if NewsSettings.load().dimsReadStories {
             ReadStore.shared.markRead([url.absoluteString])
+        }
+        // WidgetKit reloads the widget that was clicked; the others may show the story too.
+        if DigestStore.shared.mark([url.absoluteString], asRead: true) {
+            WidgetCenter.shared.reloadAllTimelines()
         }
         await MainActor.run {
             _ = NSWorkspace.shared.open(url)

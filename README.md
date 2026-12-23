@@ -52,6 +52,8 @@ The widget comes in all four desktop sizes. Edit a widget to choose its category
 
 The ‹ and › buttons in the header turn to the previous and next page, wrapping around at either end, and clicking a story opens it in your browser. Stories you've opened turn gray, in the widgets and in the window, so the new ones stand out. Stories without a picture show the outlet's monogram, the Hacker News category shows each story's rank, and GitHub stories show the owner's avatar. When macOS draws widgets in its monochrome or tinted style (for example while another app is in front), titles move off the photos so they stay legible.
 
+**Daily Digest** is a second widget, for when you'd rather be done than keep scrolling. Every morning after 5 it picks the five most important stories, and they stay the same all day. Each one you open counts, here, in another widget or in the window, and after the fifth it says "All done for today". The small size goes through the stories one at a time; the medium size lists the titles and the large size adds pictures. Stories that several outlets report come first, then one from each source in turn, starting with another source every day. Morning roundups, GitHub repositories and stories older than 36 hours are left out. No AI is involved.
+
 ### App
 
 ![The TechNews window: a lead story over a grid of cards](docs/images/window-en.jpg)
@@ -67,7 +69,7 @@ Open Settings with ⌘, or the gear button in the toolbar.
 - **Content**
   - **Translation** (on by default): when TechNews runs in Chinese, English stories show their titles and summaries in Chinese, in the widgets and in the window, where each card also shows the original title. When it runs in English, Chinese stories show in English. Translation runs on your Mac with Apple's Translation framework, using the Apple Intelligence models where they are available (macOS 26.4 or later), and nothing is sent anywhere. If the languages aren't on your Mac yet, a **Download…** button asks macOS for them. A few rules keep tech news readable: product names such as "Gemini 4 Argon" stay as they are instead of being translated word by word, Hacker News labels such as "Show HN" stay in English, and AI stays "AI". Machine translation still gets names and nuance wrong now and then, which is why the window keeps the original title. Muted words match the original and the translation. Turning translation off deletes the stored translations.
   - **Order**: **Top Stories First** (default) puts the stories that several outlets report on the first page, in the widgets and the window; **By Source** takes one story from each source in turn. No AI is involved: two headlines count as the same story when they share uncommon words such as "World Labs" or "GPT-6.1", which also works between Chinese and English titles. Being near the top of its own feed and being recent count too. Morning roundups can back up other stories but are never moved up themselves. Hacker News and GitHub keep their own ranking.
-  - **Reading**: **Dim stories you've read** (on by default) grays out the stories opened in the widgets or the window. Which stories you opened is kept on your Mac only, without their addresses, and deleted after 3 days; turning the setting off deletes it at once.
+  - **Reading**: **Dim stories you've read** (on by default) grays out the stories opened in the widgets or the window. Which stories you opened is kept on your Mac only, without their addresses, and deleted after 3 days; turning the setting off deletes it at once. The Daily Digest widget keeps counting its own five stories either way.
   - **Widget Sources**: turn individual sources on or off for the widgets, for example to leave Hacker News and GitHub out of the "All" mix. The app window always shows every source. A widget whose category has every source turned off says so.
   - **Muted Words**: hide stories whose title or summary mentions a word, in the widgets and in the window. English words match whole words (and their plural), so "AI" hides "AI chips" and "苹果发布AI新功能" but not "said" or "OpenAI"; Chinese words match anywhere.
 - **Topics**: up to five of your own, each with a name and the words that belong to it, such as "Nintendo" with "Switch" and "任天堂". Suggestions such as Apple, Electric Cars or Chips come with words in both languages. A topic collects the stories from every source whose title mentions one of its words, matched like muted words. It becomes a tab in the window, and a widget shows it once you edit the widget and choose **Custom Topic** as its category.
@@ -193,6 +195,8 @@ TechNews 没有账号、没有广告，也不做任何统计。它只连接下�
 
 点标题栏里的 ‹ 和 › 前后翻页，翻到头会接着从另一端开始；点资讯会在浏览器中打开。打开过的资讯会变灰，小组件和窗口都一样，新的资讯就更显眼。没有配图的资讯显示媒体的字标，Hacker News 分类显示每条的排名，GitHub 的资讯显示作者头像。macOS 用单色或着色样式显示小组件时（例如正在使用别的 App），标题会移到照片外面，保证看得清。
 
+**今日要点**是另一个小组件，适合想看完就收工的人。每天早上 5 点后，它会选出最重要的五条新闻，之后一整天不变。不管是在这里、在别的小组件还是在窗口里打开，都算读过；五条都打开后，会显示“今天看完了”。小号一次显示一条，看完一条换下一条；中号列出标题；大号还带图片。多家媒体都在报道的新闻排在前面，剩下的名额由各个来源轮流填补，每天从不同的来源开始。早报合集、GitHub 项目和超过 36 小时的新闻不会入选。这里不用 AI。
+
 ### 主 App
 
 ![TechNews 窗口：顶部是头条，下面是卡片网格](docs/images/window-zh.jpg)
@@ -208,7 +212,7 @@ App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面�
 - **内容**
   - **翻译**（默认开启）：TechNews 以中文运行时，英文资讯的标题和摘要会显示成中文，小组件和窗口都生效，窗口里的卡片还会在下方显示原标题；以英文运行时，中文资讯会显示成英文。翻译由苹果的 Translation 框架在本机完成，有 Apple Intelligence 时使用它的模型（需要 macOS 26.4 或更高版本），不会把内容发送到任何地方。如果本机还没有对应的语言，可以点“下载…”让 macOS 下载。另外有几条规则让科技新闻更好读：“Gemini 4 Argon”这类产品名保持原样，不会被逐词翻译；“Show HN”这类 Hacker News 标签保留英文；AI 不会被译成“人工智能”。机器翻译仍会偶尔译错名称或语气，所以窗口里保留了原标题。屏蔽词同时匹配原文和译文。关闭翻译会删除已保存的译文。
   - **排序**：选“重要新闻优先”（默认）时，多家媒体都在报道的新闻会排到第一页，小组件和窗口都生效；选“按来源轮流”时，每个来源轮流取一条。这里不用 AI：两个标题共有“World Labs”“GPT-6.1”这类少见的词，就算作同一条新闻，中英文标题之间也能匹配上。在自己来源里排得越靠前、越新，也越靠前。“早报”一类的合集可以为别的新闻作证，但自己不会被提到前面。Hacker News 和 GitHub 保持它们自己的排名。
-  - **阅读**：“变灰显示读过的新闻”（默认开启）会把在小组件或窗口里打开过的资讯显示成灰色。打开过哪些资讯只记在你的 Mac 上，不保存网址，3 天后自动删除；关闭这个设置会立刻删除。
+  - **阅读**：“变灰显示读过的新闻”（默认开启）会把在小组件或窗口里打开过的资讯显示成灰色。打开过哪些资讯只记在你的 Mac 上，不保存网址，3 天后自动删除；关闭这个设置会立刻删除。“今日要点”小组件不受影响，仍会记住当天五条里读过哪几条。
   - **小组件新闻来源**：单独打开或关闭小组件里的每个来源，比如让“全部”分类里不出现 Hacker News 和 GitHub。App 窗口始终显示全部来源。如果某个小组件所选分类的来源全被关闭，小组件上会给出提示。
   - **屏蔽词**：标题或摘要里含有屏蔽词的资讯，在小组件和窗口里都不显示。英文按整个单词匹配（包括复数），所以屏蔽“AI”会隐藏“AI chips”和“苹果发布AI新功能”，但不会隐藏“said”或“OpenAI”；中文词在任何位置出现都算。
 - **话题**：最多五个，每个话题有自己的名称和一组词，比如“任天堂”配上“Switch”“Nintendo”。也可以从苹果、电动车、芯片等建议开始，这些建议自带中英文两种语言的词。话题会从所有来源里收集标题提到这些词的新闻，匹配方式和屏蔽词一样。每个话题在窗口里都有自己的标签页；要在小组件里显示，编辑小组件，把分类设为“自定义话题”即可。

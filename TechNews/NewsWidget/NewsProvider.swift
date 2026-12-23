@@ -1,6 +1,5 @@
 import Foundation
 import NewsKit
-import os
 import WidgetKit
 
 struct NewsEntry: TimelineEntry {
@@ -47,8 +46,6 @@ struct NewsProvider: AppIntentTimelineProvider {
     /// translated by another refresh `translationRetryInterval` later, which reuses the cache.
     static let translationBudget: Duration = .seconds(6)
     static let translationRetryInterval: TimeInterval = 60
-
-    private static let logger = Logger(subsystem: "com.qixiangfan.TechNews", category: "Widget")
 
     private let library = NewsLibrary.shared
     private let thumbnailStore = ThumbnailStore.shared
@@ -123,17 +120,7 @@ struct NewsProvider: AppIntentTimelineProvider {
     /// Returns the headlines to show, after downloading the sources that are turned on when they are due.
     private func loadNews(_ section: NewsSection, settings: NewsSettings,
                           now: Date = Date()) async -> (NewsList, downloadFailed: Bool) {
-        removeCacheOutsideAppGroup()
-        NewsCache.shared.removeExpired(now: now)
-        thumbnailStore.removeExpired(now: now)
-        if !settings.translatesStories {
-            TranslationStore.shared.removeAll()
-        }
-        if settings.dimsReadStories {
-            ReadStore.shared.removeExpired(now: now)
-        } else {
-            ReadStore.shared.removeAll()
-        }
+        Self.tidyCaches(settings: settings, now: now)
         var outcome = NewsLibrary.Outcome.notDue
         // Button taps reuse the cache, so the list doesn't change under the pointer. Reloads that macOS asks for in
         // between (other widgets, the widget starting again) find nothing due.
@@ -154,8 +141,24 @@ struct NewsProvider: AppIntentTimelineProvider {
         library.list(from: settings.sources(for: section), including: section.includes, now: now)
     }
 
+    /// Deletes what is too old to show, and what the settings say not to keep.
+    static func tidyCaches(settings: NewsSettings, now: Date) {
+        removeCacheOutsideAppGroup()
+        NewsCache.shared.removeExpired(now: now)
+        DigestStore.shared.removeExpired(now: now)
+        ThumbnailStore.shared.removeExpired(now: now)
+        if !settings.translatesStories {
+            TranslationStore.shared.removeAll()
+        }
+        if settings.dimsReadStories {
+            ReadStore.shared.removeExpired(now: now)
+        } else {
+            ReadStore.shared.removeAll()
+        }
+    }
+
     /// Before the App Group, the widget kept its cache in its own container; that copy is no longer read.
-    private func removeCacheOutsideAppGroup() {
+    private static func removeCacheOutsideAppGroup() {
         guard AppGroup.cacheDirectory != NewsCache.defaultDirectory else { return }
         NewsCache().removeAll()
     }
@@ -233,23 +236,9 @@ struct NewsProvider: AppIntentTimelineProvider {
     private func translateStories(_ news: NewsList, pageItems: [NewsItem], settings: NewsSettings,
                                   stored: [String: String], budget: Duration,
                                   downloaded: Bool) async -> (translations: [String: String], ranOutOfTime: Bool) {
-        guard settings.translatesStories, #available(macOS 26.4, *) else { return ([:], false) }
+        guard settings.translatesStories else { return ([:], false) }
         let shown = pageItems + shownStories(news, settings: settings, translations: stored)
-        var seen = Set<String>()
-        let missing = shown.map(\.untranslated).flatMap(\.translatableTexts).filter { text in
-            stored[text] == nil && seen.insert(text).inserted
-                && TranslationText.needsTranslation(text, from: StoryTranslation.source)
-        }
-        var translations: [String: String] = [:]
-        var ranOutOfTime = false
-        if !missing.isEmpty {
-            let clock = ContinuousClock()
-            let start = clock.now
-            translations = await StoryTranslator.intoAppLanguage().translate(missing, until: start + budget)
-            ranOutOfTime = clock.now - start >= budget
-            let seconds = (clock.now - start).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1)))
-            Self.logger.notice("Translated \(translations.count) of \(missing.count) texts in \(seconds, privacy: .public)")
-        }
+        let (translations, ranOutOfTime) = await WidgetTranslation.translate(shown, settings: settings, stored: stored, budget: budget)
         if !translations.isEmpty || downloaded {
             _ = try? TranslationStore.shared.save(translations, shownTexts: news.items.flatMap(\.translatableTexts))
         }

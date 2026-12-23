@@ -130,7 +130,7 @@ public struct NewsCache: Sendable {
         return data
     }
 
-    /// Sizes of the headline files, of the thumbnails in the `thumbs` folder (see `ThumbnailStore`), of
+    /// Sizes of the headline files including the daily digest (see `DigestStore`), of the thumbnails in the `thumbs` folder (see `ThumbnailStore`), of
     /// the translations (see `TranslationStore`) and of the record of opened stories (see `ReadStore`).
     public func usage() -> CacheUsage {
         var usage = CacheUsage()
@@ -150,6 +150,8 @@ public struct NewsCache: Sendable {
                 }
             } else if url.lastPathComponent.hasPrefix(TranslationStore.filePrefix), url.pathExtension == "json" {
                 usage.translationBytes += values.fileSize ?? 0
+            } else if url.lastPathComponent == DigestStore.fileName {
+                usage.headlineBytes += values.fileSize ?? 0
             } else if url.lastPathComponent == ReadStore.fileName {
                 usage.readBytes += values.fileSize ?? 0
             }

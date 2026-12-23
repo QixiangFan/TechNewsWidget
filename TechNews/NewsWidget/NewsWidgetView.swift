@@ -233,6 +233,8 @@ struct WidgetBackdrop: View {
     @Environment(\.colorScheme) private var colorScheme
     let entry: NewsEntry
     let context: WidgetContext
+    /// The section's color unless given.
+    var accentColor: Color?
 
     var body: some View {
         if let photo = entry.heroPhoto(in: context) {
@@ -254,7 +256,7 @@ struct WidgetBackdrop: View {
                 colorScheme == .dark
                     ? Color(red: 0.110, green: 0.110, blue: 0.122)
                     : Color(red: 0.992, green: 0.992, blue: 0.996)
-                LinearGradient(colors: [entry.section.accentColor.opacity(colorScheme == .dark ? 0.2 : 0.13), .clear],
+                LinearGradient(colors: [(accentColor ?? entry.section.accentColor).opacity(colorScheme == .dark ? 0.2 : 0.13), .clear],
                                startPoint: .topLeading, endPoint: UnitPoint(x: 0.7, y: 0.8))
             }
         }

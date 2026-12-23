@@ -155,10 +155,11 @@ public enum TopStories {
             words.reduce(0) { total, word in total + (word.first?.isASCII == true ? 1 : 0.5) }
         }
 
-        /// Every story of `lists`, with the words that appear in only a few of all the titles.
-        static func all(in lists: [[NewsItem]]) -> [Story] {
+        /// Every story of `lists`, with the words that appear in only a few of all the titles. None from fewer than
+        /// `minSources` sources: there is nothing to compare then.
+        static func all(in lists: [[NewsItem]], minSources: Int = 2) -> [Story] {
             let nonEmpty = lists.filter { !$0.isEmpty }
-            guard Set(nonEmpty.compactMap(\.first?.sourceID)).count >= 2 else { return [] }
+            guard Set(nonEmpty.compactMap(\.first?.sourceID)).count >= minSources else { return [] }
             let titles = nonEmpty.flatMap { list in
                 list.enumerated().map { position, item in
                     (Story(item: item, position: position, isDigest: TopStories.isDigest(item.title)),

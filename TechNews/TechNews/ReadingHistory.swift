@@ -29,6 +29,10 @@ final class ReadingHistory {
 
     /// Opening a story again restarts the days it stays dimmed.
     func markRead(_ item: NewsItem) {
+        // The Daily Digest widget counts its stories also while dimming is off.
+        if DigestStore.shared.mark(item.allIDs, asRead: true) {
+            WidgetReloader.reloadSoon()
+        }
         guard isOn else { return }
         ReadStore.shared.markRead([item.id])
         // The widgets only need to hear about a story they don't dim yet.
@@ -40,6 +44,7 @@ final class ReadingHistory {
     func markUnread(_ item: NewsItem) {
         guard isRead(item) else { return }
         ReadStore.shared.markUnread(item.allIDs)
+        DigestStore.shared.mark(item.allIDs, asRead: false)
         readIDs.remove(item.id)
         WidgetReloader.reloadSoon()
     }

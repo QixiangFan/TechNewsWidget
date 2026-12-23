@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld of %lld read" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 条中已读 %1$lld 条"
+          }
+        }
+      }
+    },
     "Add one in TechNews Settings." : {
       "localizations" : {
         "zh-Hans" : {
@@ -27,6 +37,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部"
+          }
+        }
+      }
+    },
+    "All done for today" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天看完了"
           }
         }
       }
@@ -97,6 +117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自定义话题"
+          }
+        }
+      }
+    },
+    "Daily Digest" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日要点"
           }
         }
       }
@@ -187,6 +217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "链接"
+          }
+        }
+      }
+    },
+    "New stories tomorrow morning" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明早更新"
           }
         }
       }
@@ -328,6 +368,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "科技资讯"
+          }
+        }
+      }
+    },
+    "The five most important stories of the day, picked every morning." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天早上选出当天最重要的五条新闻。"
           }
         }
       }
