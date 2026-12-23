@@ -10,6 +10,8 @@ nonisolated struct NewsSettings {
         static let hiddenSources = "hiddenSources"
         /// One word per line.
         static let mutedWords = "mutedWords"
+        /// The user's own topics, as `NewsTopic.encode(_:)` writes them.
+        static let topics = "topics"
         /// Whether the most important stories come first (`StoryOrder`), in the widgets and the window.
         static let storyOrder = "storyOrder"
         /// Set by ⌘R and "Update Now": caches downloaded before this date are downloaded again.
@@ -31,6 +33,7 @@ nonisolated struct NewsSettings {
     var refreshInterval: RefreshInterval
     var hiddenSourceIDs: Set<String>
     var mutedWords: [String]
+    var topics: [NewsTopic]
     var storyOrder: StoryOrder
     var refreshRequestedAt: Date?
     var translatesStories: Bool
@@ -41,6 +44,7 @@ nonisolated struct NewsSettings {
             refreshInterval: RefreshInterval(rawValue: defaults.integer(forKey: Key.refreshInterval)) ?? .standard,
             hiddenSourceIDs: Set(lines(defaults.string(forKey: Key.hiddenSources) ?? "")),
             mutedWords: lines(defaults.string(forKey: Key.mutedWords) ?? ""),
+            topics: NewsTopic.decode(defaults.string(forKey: Key.topics) ?? ""),
             storyOrder: defaults.string(forKey: Key.storyOrder).flatMap(StoryOrder.init) ?? .standard,
             refreshRequestedAt: defaults.object(forKey: Key.refreshRequestedAt) as? Date,
             translatesStories: defaults.object(forKey: Key.translatesStories) as? Bool ?? true,
@@ -48,9 +52,9 @@ nonisolated struct NewsSettings {
         )
     }
 
-    /// The sources of `category` that are turned on, in their usual order.
-    func sources(for category: NewsCategory) -> [NewsSource] {
-        NewsSource.sources(for: category).filter { !hiddenSourceIDs.contains($0.id) }
+    /// The sources of `section` that are turned on, in their usual order.
+    func sources(for section: NewsSection) -> [NewsSource] {
+        section.sources.filter { !hiddenSourceIDs.contains($0.id) }
     }
 
     /// False for stories from a hidden source or mentioning a muted word.

@@ -2,7 +2,7 @@ import AppKit
 import NewsKit
 import SwiftUI
 
-/// Main window: a magazine front page for the selected category, with a masthead, category tabs
+/// Main window: a magazine front page for the selected category or topic, with a masthead, tabs
 /// that stay pinned while scrolling, a hero story and a grid of cards. Refresh also reloads the widgets.
 /// The most important stories come first unless Settings ask for one source after another.
 /// Stories that mention a muted word are left out. The window shares its news with the widgets
@@ -17,13 +17,16 @@ struct ContentView: View {
     @AppStorage(NewsSettings.Key.storyOrder, store: AppGroup.defaults) private var storyOrder = StoryOrder.standard
     @AppStorage(NewsSettings.Key.translatesStories, store: AppGroup.defaults) private var translatesStories = true
     @AppStorage(WelcomeView.shownKey) private var welcomeShown = false
-    @State private var category: NewsCategory = .all
-    @State private var results: [NewsCategory: NewsList] = [:]
-    @State private var loadingCategory: NewsCategory?
+    @AppStorage(NewsSettings.Key.topics, store: AppGroup.defaults) private var storedTopics = ""
+    @Environment(\.openSettings) private var openSettings
+    /// `NewsSection.id` of the selected tab.
+    @State private var selectedID = NewsSection.category(.all).id
+    @State private var results: [NewsSection: NewsList] = [:]
+    @State private var loadingSection: NewsSection?
     /// Translations of the stories shown so far, keyed by original text.
     @State private var translations: [String: String] = [:]
-    /// The category whose cards have played their entrance animation.
-    @State private var revealedCategory: NewsCategory?
+    /// The tab whose cards have played their entrance animation.
+    @State private var revealedID: String?
 
     private let library = NewsLibrary.shared
     private let history = ReadingHistory.shared
@@ -31,7 +34,17 @@ struct ContentView: View {
     private static let topID = "top"
     private let columns = [GridItem(.adaptive(minimum: 250, maximum: 420), spacing: 20, alignment: .top)]
 
+    private var sections: [NewsSection] {
+        NewsCategory.allCases.map(NewsSection.category) + NewsTopic.decode(storedTopics).map(NewsSection.topic)
+    }
+
+    /// What the selected tab shows; the first tab after the selected topic was deleted.
+    private var section: NewsSection {
+        sections.first { $0.id == selectedID } ?? .category(.all)
+    }
+
     var body: some View {
+        let section = section
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -46,7 +59,7 @@ struct ContentView: View {
                             .padding(.top, 16)
                             .padding(.bottom, 32)
                     } header: {
-                        CategoryBar(selection: $category)
+                        CategoryBar(sections: sections, selection: Binding(get: { section.id }, set: { selectedID = $0 }))
                             .padding(.horizontal, Self.margin - 6)
                             .padding(.vertical, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,7 +67,7 @@ struct ContentView: View {
                     }
                 }
             }
-            .onChange(of: category) {
+            .onChange(of: section.id) {
                 withAnimation(.smooth) {
                     proxy.scrollTo(Self.topID, anchor: .top)
                 }
@@ -80,23 +93,23 @@ struct ContentView: View {
         .sheet(isPresented: Binding(get: { !welcomeShown }, set: { welcomeShown = !$0 })) {
             WelcomeView()
         }
-        .task(id: category) {
-            showCachedNews(of: category)
-            await load(category)
+        .task(id: section) {
+            showCachedNews(of: section)
+            await load(section)
             reloadReadStories()
             // The new cards are laid out hidden first, then play their entrance.
             try? await Task.sleep(for: .milliseconds(40))
-            revealedCategory = category
+            revealedID = section.id
         }
-        .task(id: TranslationJob(category: category, fetchedAt: results[category]?.fetchedAt, isOn: translatesStories)) {
-            await translateStories(of: category)
+        .task(id: TranslationJob(section: section, fetchedAt: results[section]?.fetchedAt, isOn: translatesStories)) {
+            await translateStories(of: section)
         }
         .task {
             // Checked every minute rather than timed exactly, so the window also catches up after the Mac sleeps.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
-                if loadingCategory == nil {
-                    await load(category)
+                if loadingSection == nil {
+                    await load(section)
                 }
                 reloadReadStories()
             }
@@ -111,11 +124,23 @@ struct ContentView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let current = results[category] {
+        if let current = results[section] {
             let words = NewsSettings.lines(mutedWords)
             let stories = current.cards(in: storyOrder, translations: translatesStories ? translations : [:])
                 .filter { !$0.item.mentions(anyOf: words) }
-            if current.items.isEmpty {
+            if case let .topic(topic) = section, current.items.isEmpty, current.fetchedAt != nil {
+                ContentUnavailableView {
+                    Label("Nothing about \(topic.name) right now", systemImage: topic.symbolName)
+                } description: {
+                    Text("Stories appear here as soon as a title mentions one of the topic's words.")
+                } actions: {
+                    Button("Edit Topics…") {
+                        SettingsTab.open(.topics, with: openSettings)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 60)
+            } else if current.items.isEmpty {
                 ContentUnavailableView {
                     Label("No headlines right now", systemImage: "wifi.exclamationmark")
                 } description: {
@@ -129,15 +154,15 @@ struct ContentView: View {
                 } description: {
                     Text("Each of these headlines mentions one of your muted words.")
                 } actions: {
-                    SettingsLink {
-                        Text("Edit Muted Words…")
+                    Button("Edit Muted Words…") {
+                        SettingsTab.open(.content, with: openSettings)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 60)
             } else {
                 magazine(stories)
-                    .id(category)
+                    .id(section.id)
             }
         } else {
             MagazineSkeleton(columns: columns)
@@ -149,17 +174,17 @@ struct ContentView: View {
     private func magazine(_ stories: [Card]) -> some View {
         let hero = stories.first { $0.item.artwork == .photo } ?? stories[0]
         let cards = stories.filter { $0.id != hero.id }
-        let isShown = revealedCategory == category
+        let isShown = revealedID == section.id
         let reservesSummary = stories.contains { $0.item.summary != nil }
         let reservesDetail = stories.contains { $0.item.detail != nil }
         let reservesOriginal = stories.contains { $0.item.originalTitle != nil }
         return VStack(alignment: .leading, spacing: 26) {
-            HeroCard(item: hero.item, showsSource: category.mixesSources, rank: rank(hero.index),
+            HeroCard(item: hero.item, showsSource: section.mixesSources, rank: rank(hero.index),
                      isRead: history.isRead(hero.item))
                 .modifier(Reveal(index: 0, isShown: isShown))
             LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { position, card in
-                    StoryCard(item: card.item, showsSource: category.mixesSources, rank: rank(card.index),
+                    StoryCard(item: card.item, showsSource: section.mixesSources, rank: rank(card.index),
                               reservesSummary: reservesSummary, reservesDetail: reservesDetail,
                               reservesOriginal: reservesOriginal, isRead: history.isRead(card.item))
                         .modifier(Reveal(index: position + 1, isShown: isShown))
@@ -174,7 +199,7 @@ struct ContentView: View {
     }
 
     private func rank(_ index: Int) -> Int? {
-        category.showsRanks ? index + 1 : nil
+        section.showsRanks ? index + 1 : nil
     }
 
     // MARK: Chrome
@@ -184,15 +209,15 @@ struct ContentView: View {
             Task { await refresh() }
         } label: {
             Label("Refresh", systemImage: "arrow.clockwise")
-                .spinning(loadingCategory != nil)
+                .spinning(loadingSection != nil)
         }
         .keyboardShortcut("r")
-        .disabled(loadingCategory != nil)
+        .disabled(loadingSection != nil)
     }
 
     @ViewBuilder
     private var statusBar: some View {
-        if let current = results[category] {
+        if let current = results[section] {
             HStack(spacing: 8) {
                 Circle()
                     .fill(current.failedSourceIDs.isEmpty ? Color.green : Color.orange)
@@ -222,53 +247,53 @@ struct ContentView: View {
 
     /// Downloads the category's sources when they are due, or all of them when `requestedAt` says so, and shows
     /// what is there. The widgets show the same news, so they are told about a download.
-    private func load(_ category: NewsCategory, requestedAt: Date? = nil) async {
-        let sources = NewsSource.sources(for: category)
+    private func load(_ section: NewsSection, requestedAt: Date? = nil) async {
+        let sources = section.sources
         let interval = refreshInterval.seconds
         guard library.isDue(sources, every: interval, requestedAt: requestedAt) else {
-            showCachedNews(of: category)
+            showCachedNews(of: section)
             return
         }
-        loadingCategory = category
+        loadingSection = section
         let outcome = await library.refresh(sources, every: interval, requestedAt: requestedAt)
-        if loadingCategory == category {
-            loadingCategory = nil
+        if loadingSection == section {
+            loadingSection = nil
         }
         if outcome == .downloaded {
             WidgetReloader.reloadSoon()
         }
         // Shows that nothing could be loaded, rather than an endless skeleton.
-        let news = library.list(from: sources, including: category.includes)
+        let news = library.list(from: sources, including: section.includes)
         withAnimation(.smooth) {
-            results[category] = news
+            results[section] = news
         }
         reloadReadStories()
     }
 
     /// Shows what the widgets or the window downloaded earlier; nothing when there is none yet.
-    private func showCachedNews(of category: NewsCategory) {
-        let news = library.list(from: NewsSource.sources(for: category), including: category.includes)
-        if news.fetchedAt != nil, news != results[category] {
-            results[category] = news
+    private func showCachedNews(of section: NewsSection) {
+        let news = library.list(from: section.sources, including: section.includes)
+        if news.fetchedAt != nil, news != results[section] {
+            results[section] = news
         }
     }
 
     /// Picks up the stories of the shown category that were opened, also in the widgets.
     private func reloadReadStories() {
-        history.reload(among: results[category]?.items ?? [])
+        history.reload(among: results[section]?.items ?? [])
     }
 
     private func refresh() async {
         // The widgets then download only the sources this category doesn't have.
         let now = Date()
-        await load(category, requestedAt: now)
+        await load(section, requestedAt: now)
         WidgetReloader.refreshNow(requestedAt: now)
     }
 
     /// Shows the stored translations of the category's stories at once, then translates the others a few at a
     /// time, in the order the stories are shown, and stores them so the widgets don't translate them again.
-    private func translateStories(of category: NewsCategory) async {
-        guard translatesStories, let current = results[category] else { return }
+    private func translateStories(of section: NewsSection) async {
+        guard translatesStories, let current = results[section] else { return }
         let texts = current.cards(in: storyOrder).flatMap(\.item.translatableTexts)
         translations.merge(TranslationStore.shared.translations(for: texts)) { $1 }
         guard #available(macOS 26.4, *) else { return }
@@ -335,7 +360,7 @@ private extension NewsList {
 
 /// What the window translates: the stories of one download of a category, while translating is on.
 private struct TranslationJob: Equatable {
-    let category: NewsCategory
+    let section: NewsSection
     let fetchedAt: Date?
     let isOn: Bool
 }

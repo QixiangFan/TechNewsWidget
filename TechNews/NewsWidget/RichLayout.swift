@@ -76,7 +76,7 @@ struct SmallStory: View {
     private var item: NewsItem { story.item }
 
     var body: some View {
-        Button(intent: OpenArticleIntent(url: item.url, category: entry.category)) {
+        Button(intent: OpenArticleIntent(url: item.url, section: entry.section)) {
             Group {
                 if entry.heroPhoto(in: context) != nil {
                     VStack(alignment: .leading, spacing: 4) {
@@ -97,7 +97,7 @@ struct SmallStory: View {
                                           cornerRadius: 9)
                                 .frame(width: 38, height: 38)
                                 .opacity(story.isRead ? ReadStyle.fadedOpacity : 1)
-                            Byline(item: item, showsSource: entry.category.mixesSources)
+                            Byline(item: item, showsSource: entry.section.mixesSources)
                         }
                         ViewThatFits(in: .vertical) {
                             storyText(titleSize: 17, summaryLines: 3)
@@ -159,7 +159,7 @@ struct LeadStory: View {
     private var item: NewsItem { story.item }
 
     var body: some View {
-        Button(intent: OpenArticleIntent(url: item.url, category: entry.category)) {
+        Button(intent: OpenArticleIntent(url: item.url, section: entry.section)) {
             VStack(alignment: .leading, spacing: 7) {
                 if context.isFullColor, item.artwork == .photo, let photo {
                     cover(photo)
@@ -169,7 +169,7 @@ struct LeadStory: View {
                         .frame(maxHeight: .infinity)
                         .opacity(story.isRead ? ReadStyle.fadedOpacity : 1)
                     VStack(alignment: .leading, spacing: 3) {
-                        Kicker(item: item, showsSource: entry.category.mixesSources)
+                        Kicker(item: item, showsSource: entry.section.mixesSources)
                         title.foregroundStyle(ReadStyle.title(story.isRead))
                     }
                 }
@@ -211,7 +211,7 @@ struct LeadStory: View {
             }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Kicker(item: item, showsSource: entry.category.mixesSources, onPhoto: true)
+                    Kicker(item: item, showsSource: entry.section.mixesSources, onPhoto: true)
                     title
                         .foregroundStyle(.white.opacity(story.isRead ? ReadStyle.photoTextOpacity : 1))
                         .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
@@ -234,7 +234,7 @@ struct RichRow: View {
     private var item: NewsItem { story.item }
 
     var body: some View {
-        Button(intent: OpenArticleIntent(url: item.url, category: entry.category)) {
+        Button(intent: OpenArticleIntent(url: item.url, section: entry.section)) {
             HStack(alignment: .top, spacing: 10) {
                 WidgetArtwork(item: item, data: entry.thumbnails[item.id], rank: story.rank, cornerRadius: 7)
                     .frame(width: artworkSize.width, height: artworkSize.height)
@@ -257,7 +257,7 @@ struct RichRow: View {
 
     private func text(summaryLines: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Kicker(item: item, showsSource: entry.category.mixesSources)
+            Kicker(item: item, showsSource: entry.section.mixesSources)
             Text(item.title)
                 .font(.system(size: titleSize, weight: .semibold))
                 .foregroundStyle(ReadStyle.title(story.isRead))
@@ -285,6 +285,18 @@ struct Kicker: View {
     var onPhoto = false
 
     var body: some View {
+        // Where else it ran is left out rather than cut short.
+        ViewThatFits(in: .horizontal) {
+            if let otherReports = item.otherReportsLabel {
+                line(otherReports: otherReports)
+            }
+            line(otherReports: nil)
+        }
+        .font(.system(size: 9, weight: .semibold))
+        .lineLimit(1)
+    }
+
+    private func line(otherReports: LocalizedStringResource?) -> some View {
         HStack(spacing: 4) {
             if showsSource {
                 Circle()
@@ -294,20 +306,16 @@ struct Kicker: View {
                 Text(SourceStyle.name(for: item.sourceID))
                     .fontWeight(.bold)
                     .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                    .layoutPriority(1)
             }
             if let meta = item.detail ?? item.date?.newsTimestamp() {
                 Text(meta)
                     .foregroundStyle(onPhoto ? AnyShapeStyle(.white.opacity(0.78)) : AnyShapeStyle(.secondary))
-                    .layoutPriority(1)
             }
-            if let otherReports = item.otherReportsLabel {
+            if let otherReports {
                 Text(otherReports)
                     .foregroundStyle(onPhoto ? AnyShapeStyle(.white.opacity(0.78)) : AnyShapeStyle(.tertiary))
             }
         }
-        .font(.system(size: 9, weight: .semibold))
-        .lineLimit(1)
     }
 }
 

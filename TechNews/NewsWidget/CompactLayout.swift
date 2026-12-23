@@ -31,7 +31,7 @@ struct CompactLayout: View {
 
     private func row(_ item: NewsItem) -> some View {
         let isRead = entry.readIDs.contains(item.id)
-        return Button(intent: OpenArticleIntent(url: item.url, category: entry.category)) {
+        return Button(intent: OpenArticleIntent(url: item.url, section: entry.section)) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title(for: item, isRead: isRead))
                     .font(titleFont)
@@ -55,7 +55,7 @@ struct CompactLayout: View {
     /// several sources.
     private func title(for item: NewsItem, isRead: Bool) -> AttributedString {
         let title = AttributedString(item.title)
-        guard entry.category.mixesSources, !context.isSmall else { return title }
+        guard entry.section.mixesSources, !context.isSmall else { return title }
         var source = AttributedString(SourceStyle.name(for: item.sourceID) + "  ")
         source.foregroundColor = SourceStyle.color(for: item.sourceID).opacity(isRead ? ReadStyle.fadedOpacity : 1)
         source.font = titleFont.weight(.bold)
@@ -65,7 +65,7 @@ struct CompactLayout: View {
     /// Hacker News points and GitHub stars/descriptions under the title, except on the medium
     /// size, which shows more single-line titles instead.
     private var showsDetail: Bool {
-        !entry.category.mixesSources && context.family != .systemMedium
+        !entry.section.mixesSources && context.family != .systemMedium
     }
 
     /// Chosen so a full page fits under the header: six one-line rows (14 pt each) in the medium

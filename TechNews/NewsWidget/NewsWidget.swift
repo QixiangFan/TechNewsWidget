@@ -20,27 +20,27 @@ struct NewsWidget: Widget {
 #Preview("Small", as: .systemSmall) {
     NewsWidget()
 } timeline: {
-    NewsEntry.sample(for: .chinese, style: .rich, family: .systemSmall, redacted: false)
-    NewsEntry.sample(for: .chinese, style: .headlines, family: .systemSmall, redacted: false)
+    NewsEntry.sample(for: .category(.chinese), style: .rich, family: .systemSmall, redacted: false)
+    NewsEntry.sample(for: .category(.chinese), style: .headlines, family: .systemSmall, redacted: false)
 }
 
 #Preview("Medium", as: .systemMedium) {
     NewsWidget()
 } timeline: {
-    NewsEntry.sample(for: .all, style: .rich, family: .systemMedium, redacted: false)
-    NewsEntry.sample(for: .all, style: .headlines, family: .systemMedium, redacted: false)
+    NewsEntry.sample(for: .category(.all), style: .rich, family: .systemMedium, redacted: false)
+    NewsEntry.sample(for: .category(.all), style: .headlines, family: .systemMedium, redacted: false)
 }
 
 #Preview("Large", as: .systemLarge) {
     NewsWidget()
 } timeline: {
-    NewsEntry.sample(for: .all, style: .rich, family: .systemLarge, redacted: false)
-    NewsEntry.sample(for: .github, style: .headlines, family: .systemLarge, redacted: false)
+    NewsEntry.sample(for: .category(.all), style: .rich, family: .systemLarge, redacted: false)
+    NewsEntry.sample(for: .category(.github), style: .headlines, family: .systemLarge, redacted: false)
 }
 
 #Preview("Extra Large", as: .systemExtraLarge) {
     NewsWidget()
 } timeline: {
-    NewsEntry.sample(for: .english, style: .rich, family: .systemExtraLarge, redacted: false)
-    NewsEntry.sample(for: .all, style: .headlines, family: .systemExtraLarge, redacted: false)
+    NewsEntry.sample(for: .category(.english), style: .rich, family: .systemExtraLarge, redacted: false)
+    NewsEntry.sample(for: .category(.all), style: .headlines, family: .systemExtraLarge, redacted: false)
 }

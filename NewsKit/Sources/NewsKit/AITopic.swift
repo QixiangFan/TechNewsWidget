@@ -1,8 +1,8 @@
 import Foundation
 
-/// Decides which stories belong in the AI category (`NewsCategory.ai`), by the words in their titles. No AI is involved.
+/// Decides which stories belong in the AI category (`NewsCategory.ai`), by the words in their titles
+/// (see `TopicMatcher`). No AI is involved.
 enum AITopic {
-    /// Matched like muted words (see `NewsItem.mentions(anyOf:)`): whole words in English, anywhere in Chinese.
     /// "AI" alone doesn't find "OpenAI", so names are listed too. Names that mean something else as often, such
     /// as "Cursor" or "Agent", are left out.
     static let words = [
@@ -16,16 +16,9 @@ enum AITopic {
         "深度求索", "豆包", "千问", "文心一言", "智谱", "月之暗面", "混元", "可灵",
     ]
 
-    private static let expression = try! NSRegularExpression(
-        pattern: words.compactMap(NewsItem.pattern(for:)).joined(separator: "|"))
-
-    /// Sources whose summary counts as well as the title: a GitHub title is only the repository's name, and
-    /// 量子位 writes about AI but often doesn't say so in the title. Elsewhere a summary may mention AI in passing.
-    private static let sourceIDsMatchedBySummary: Set<String> = ["github", "qbitai"]
+    private static let matcher = TopicMatcher(words: words)
 
     static func covers(_ item: NewsItem) -> Bool {
-        let summary = sourceIDsMatchedBySummary.contains(item.sourceID) ? item.summary : nil
-        let text = [item.title, summary].compactMap { $0 }.joined(separator: "\n").foldedForMatching
-        return expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        matcher.covers(item)
     }
 }

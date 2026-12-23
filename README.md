@@ -56,7 +56,7 @@ The ‹ and › buttons in the header turn to the previous and next page, wrappi
 
 ![The TechNews window: a lead story over a grid of cards](docs/images/window-en.jpg)
 
-The app lays out the same news as a magazine front page: a lead story across the top and a grid of cards below. ⌘1–⌘6 switch categories and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a card to mark it read or unread, or to copy or share its link. A translated card shows the original title under the translation. Closing the window quits the app; the widgets keep updating on their own.
+The app lays out the same news as a magazine front page: a lead story across the top and a grid of cards below. ⌘1–⌘9 switch categories and your topics and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a card to mark it read or unread, or to copy or share its link. A translated card shows the original title under the translation. Closing the window quits the app; the widgets keep updating on their own.
 
 ### Settings
 
@@ -70,6 +70,7 @@ Open Settings with ⌘, or the gear button in the toolbar.
   - **Reading**: **Dim stories you've read** (on by default) grays out the stories opened in the widgets or the window. Which stories you opened is kept on your Mac only, without their addresses, and deleted after 3 days; turning the setting off deletes it at once.
   - **Widget Sources**: turn individual sources on or off for the widgets, for example to leave Hacker News and GitHub out of the "All" mix. The app window always shows every source. A widget whose category has every source turned off says so.
   - **Muted Words**: hide stories whose title or summary mentions a word, in the widgets and in the window. English words match whole words (and their plural), so "AI" hides "AI chips" and "苹果发布AI新功能" but not "said" or "OpenAI"; Chinese words match anywhere.
+- **Topics**: up to five of your own, each with a name and the words that belong to it, such as "Nintendo" with "Switch" and "任天堂". Suggestions such as Apple, Electric Cars or Chips come with words in both languages. A topic collects the stories from every source whose title mentions one of its words, matched like muted words. It becomes a tab in the window, and a widget shows it once you edit the widget and choose **Custom Topic** as its category.
 - **Storage**: how much space the widget cache takes (headlines, translations, pictures and the stories you read), and a button to clear it.
 
 The app and the widget share these settings and the widget's cache through an App Group, `<Team ID>.com.qixiangfan.TechNews` (see the `.entitlements` files). The code reads the group from its own entitlements, so building with a different team needs no code changes.
@@ -86,7 +87,7 @@ The app and the widget share these settings and the widget's cache through an Ap
 
 Summaries and pictures come from the sources themselves: the feed's description or the article's first paragraphs (with datelines, bylines, "read more" links and newsletter plugs removed), and the article's lead image. 少数派 and Hacker News provide no pictures, and Hacker News link posts have no summary.
 
-The AI category goes by the words in a title, such as "AI", "language model", "Claude" or "大模型"; for GitHub and 量子位 the summary counts too. No AI is involved. The words are listed in [`AITopic.swift`](NewsKit/Sources/NewsKit/AITopic.swift).
+The AI category goes by the words in a title, such as "AI", "language model", "Claude" or "大模型"; for GitHub and 量子位 the summary counts too. No AI is involved. The words are listed in [`AITopic.swift`](NewsKit/Sources/NewsKit/AITopic.swift). Your own topics (see [Settings](#settings)) work the same way.
 
 Sources are listed in [`NewsKit/Sources/NewsKit/NewsSource.swift`](NewsKit/Sources/NewsKit/NewsSource.swift). To add or remove one, edit that list.
 
@@ -196,7 +197,7 @@ TechNews 没有账号、没有广告，也不做任何统计。它只连接下�
 
 ![TechNews 窗口：顶部是头条，下面是卡片网格](docs/images/window-zh.jpg)
 
-App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面是卡片网格。⌘1–⌘6 切换分类，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按卡片可以标记为已读或未读，也可以拷贝或分享链接。翻译过的卡片会在译文下方显示原标题。关闭窗口即退出 App，小组件会自己继续更新。
+App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面是卡片网格。⌘1–⌘9 切换分类和自定义话题，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按卡片可以标记为已读或未读，也可以拷贝或分享链接。翻译过的卡片会在译文下方显示原标题。关闭窗口即退出 App，小组件会自己继续更新。
 
 ### 设置
 
@@ -210,6 +211,7 @@ App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面�
   - **阅读**：“变灰显示读过的新闻”（默认开启）会把在小组件或窗口里打开过的资讯显示成灰色。打开过哪些资讯只记在你的 Mac 上，不保存网址，3 天后自动删除；关闭这个设置会立刻删除。
   - **小组件新闻来源**：单独打开或关闭小组件里的每个来源，比如让“全部”分类里不出现 Hacker News 和 GitHub。App 窗口始终显示全部来源。如果某个小组件所选分类的来源全被关闭，小组件上会给出提示。
   - **屏蔽词**：标题或摘要里含有屏蔽词的资讯，在小组件和窗口里都不显示。英文按整个单词匹配（包括复数），所以屏蔽“AI”会隐藏“AI chips”和“苹果发布AI新功能”，但不会隐藏“said”或“OpenAI”；中文词在任何位置出现都算。
+- **话题**：最多五个，每个话题有自己的名称和一组词，比如“任天堂”配上“Switch”“Nintendo”。也可以从苹果、电动车、芯片等建议开始，这些建议自带中英文两种语言的词。话题会从所有来源里收集标题提到这些词的新闻，匹配方式和屏蔽词一样。每个话题在窗口里都有自己的标签页；要在小组件里显示，编辑小组件，把分类设为“自定义话题”即可。
 - **存储空间**：小组件缓存占用的空间（新闻列表、译文、图片和已读记录），以及清除缓存的按钮。
 
 App 和小组件通过 App Group（`<Team ID>.com.qixiangfan.TechNews`，见 `.entitlements` 文件）共享这些设置和小组件的缓存。代码从自身的 entitlements 里读取 App Group 名称，所以换成别的开发者团队编译时不用改代码。
@@ -226,7 +228,7 @@ App 和小组件通过 App Group（`<Team ID>.com.qixiangfan.TechNews`，见 `.e
 
 摘要和图片都来自各个来源自己：订阅里的简介或正文开头几段（去掉电头、署名、“查看全文”链接和公众号推广），以及文章的首图。少数派和 Hacker News 没有配图，Hacker News 的链接帖没有摘要。
 
-AI 分类按标题里的词来挑，比如“AI”“大模型”“智能体”“Claude”；GitHub 和量子位还会看摘要。这里不用 AI。这些词列在 [`AITopic.swift`](NewsKit/Sources/NewsKit/AITopic.swift) 里。
+AI 分类按标题里的词来挑，比如“AI”“大模型”“智能体”“Claude”；GitHub 和量子位还会看摘要。这里不用 AI。这些词列在 [`AITopic.swift`](NewsKit/Sources/NewsKit/AITopic.swift) 里。自定义话题（见[设置](#设置)）用的是同样的方法。
 
 来源清单在 [`NewsKit/Sources/NewsKit/NewsSource.swift`](NewsKit/Sources/NewsKit/NewsSource.swift)，增删来源改这个列表就行。
 

@@ -1,6 +1,34 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld stories now" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld story now"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stories now"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现有 %lld 条"
+          }
+        }
+      }
+    },
     "%lld thumbnails" : {
       "localizations" : {
         "en" : {
@@ -29,6 +57,16 @@
         }
       }
     },
+    "A topic collects the stories from every source whose title mentions one of its words. Add words in both English and Chinese, since the sources write in both. Each topic becomes a tab in the TechNews window. To show one in a widget, edit the widget and choose Custom Topic as its category." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "话题会从所有来源中收集标题提到这些词的新闻。来源有中文也有英文，所以最好两种语言的词都加上。每个话题在 TechNews 窗口里都有自己的标签页。要在小组件里显示话题，请编辑小组件，把分类设为“自定义话题”。"
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "zh-Hans" : {
@@ -49,12 +87,32 @@
         }
       }
     },
+    "Add or edit topics" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加或编辑话题"
+          }
+        }
+      }
+    },
     "Add words, e.g. crypto, 手机" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入要屏蔽的词，例如 crypto、手机"
+          }
+        }
+      }
+    },
+    "Add words, e.g. Switch, 任天堂" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加词语，例如：Switch、任天堂"
           }
         }
       }
@@ -115,6 +173,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外观"
+          }
+        }
+      }
+    },
+    "Apple" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "苹果"
           }
         }
       }
@@ -205,6 +273,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中文资讯会翻译成英文显示，翻译在本机完成。"
+          }
+        }
+      }
+    },
+    "Chips" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "芯片"
           }
         }
       }
@@ -309,6 +387,16 @@
         }
       }
     },
+    "Delete this topic" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除这个话题"
+          }
+        }
+      }
+    },
     "Dim stories you've read" : {
       "localizations" : {
         "zh-Hans" : {
@@ -389,12 +477,32 @@
         }
       }
     },
+    "Edit Topics…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑话题…"
+          }
+        }
+      }
+    },
     "Edit Widgets…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑小组件…"
+          }
+        }
+      }
+    },
+    "Electric Cars" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电动车"
           }
         }
       }
@@ -445,6 +553,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找到 TechNews"
+          }
+        }
+      }
+    },
+    "Games" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏"
           }
         }
       }
@@ -609,6 +727,16 @@
         }
       }
     },
+    "Name a topic, e.g. Nintendo" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入话题名称，例如：任天堂"
+          }
+        }
+      }
+    },
     "Needs your approval" : {
       "localizations" : {
         "zh-Hans" : {
@@ -629,12 +757,32 @@
         }
       }
     },
+    "New Topic" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新话题"
+          }
+        }
+      }
+    },
     "No headlines right now" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂时没有资讯"
+          }
+        }
+      }
+    },
+    "Nothing about %@ right now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时没有关于%@的新闻"
           }
         }
       }
@@ -850,12 +998,32 @@
         }
       }
     },
+    "Robots" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "机器人"
+          }
+        }
+      }
+    },
     "Search for TechNews in the widget gallery, then drag a size onto the desktop or into Notification Center." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "在小组件库中搜索 TechNews，把喜欢的尺寸拖到桌面或通知中心。"
+          }
+        }
+      }
+    },
+    "Security" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络安全"
           }
         }
       }
@@ -890,12 +1058,32 @@
         }
       }
     },
+    "Space" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "航天"
+          }
+        }
+      }
+    },
     "Storage" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "存储空间"
+          }
+        }
+      }
+    },
+    "Stories appear here as soon as a title mentions one of the topic's words." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有标题提到这个话题的词时，新闻就会显示在这里。"
           }
         }
       }
@@ -1100,6 +1288,26 @@
         }
       }
     },
+    "Topic name" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "话题名称"
+          }
+        }
+      }
+    },
+    "Topics" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "话题"
+          }
+        }
+      }
+    },
     "Total" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1256,6 +1464,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小组件只显示已打开的来源。TechNews 窗口始终显示全部来源。"
+          }
+        }
+      }
+    },
+    "Word" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "词"
+          }
+        }
+      }
+    },
+    "You have %lld topics, the most there can be. Delete one to add another." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已有 %lld 个话题，达到上限。删除一个后可以再添加。"
           }
         }
       }

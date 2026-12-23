@@ -45,7 +45,7 @@ extension NewsEntry {
 
     /// Changes when new headlines arrive, which replaces the whole page strip.
     var contentID: String {
-        "\(category.rawValue)-\(fetchedAt?.timeIntervalSince1970 ?? 0)"
+        "\(section.id)-\(fetchedAt?.timeIntervalSince1970 ?? 0)"
     }
 
     /// Changes whenever a different page is shown, which drives the page animation.
@@ -68,7 +68,7 @@ struct WidgetContent: View {
         VStack(alignment: .leading, spacing: context.isSmall ? 8 : 10) {
             WidgetHeader(entry: entry, context: context, onPhoto: onPhoto)
             if entry.items.isEmpty {
-                EmptyStateView(isSmall: context.isSmall, sourcesOff: entry.sourcesOff)
+                EmptyStateView(isSmall: context.isSmall, reason: entry.emptyReason)
                 Spacer(minLength: 0)
             } else {
                 PageStrip(position: entry.position) {
@@ -135,11 +135,11 @@ struct WidgetHeader: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: entry.category.symbolName)
+            Image(systemName: entry.section.symbolName)
                 .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(onPhoto ? .white : entry.category.accentColor)
+                .foregroundStyle(onPhoto ? .white : entry.section.accentColor)
                 .widgetAccentable()
-            Text(context.isSmall ? entry.category.shortTitle : entry.category.localizedTitle)
+            (context.isSmall ? entry.section.shortTitle : entry.section.title)
                 .font(.system(size: 11, weight: .bold))
                 .lineLimit(1)
             if !context.isSmall, let fetchedAt = entry.fetchedAt {
@@ -155,7 +155,7 @@ struct WidgetHeader: View {
                 if !context.isSmall {
                     PageIndicator(page: entry.page, count: entry.pageCount)
                 }
-                PageButtons(category: entry.category, onPhoto: onPhoto)
+                PageButtons(section: entry.section, onPhoto: onPhoto)
             }
         }
         .foregroundStyle(onPhoto ? .white : .primary)
@@ -202,13 +202,13 @@ struct PageIndicator: View {
 
 /// Previous and next page in one capsule, like the back and forward buttons of a Mac toolbar.
 struct PageButtons: View {
-    let category: NewsCategory
+    let section: NewsSection
     var onPhoto = false
 
     var body: some View {
         HStack(spacing: 0) {
-            button(PreviousPageIntent(category: category), symbol: "chevron.backward", label: "Previous Page")
-            button(NextPageIntent(category: category), symbol: "chevron.forward", label: "Next Page")
+            button(PreviousPageIntent(section: section), symbol: "chevron.backward", label: "Previous Page")
+            button(NextPageIntent(section: section), symbol: "chevron.forward", label: "Next Page")
         }
         .background(Capsule().fill(onPhoto ? AnyShapeStyle(.black.opacity(0.32)) : AnyShapeStyle(.quaternary)))
     }
@@ -254,28 +254,65 @@ struct WidgetBackdrop: View {
                 colorScheme == .dark
                     ? Color(red: 0.110, green: 0.110, blue: 0.122)
                     : Color(red: 0.992, green: 0.992, blue: 0.996)
-                LinearGradient(colors: [entry.category.accentColor.opacity(colorScheme == .dark ? 0.2 : 0.13), .clear],
+                LinearGradient(colors: [entry.section.accentColor.opacity(colorScheme == .dark ? 0.2 : 0.13), .clear],
                                startPoint: .topLeading, endPoint: UnitPoint(x: 0.7, y: 0.8))
             }
         }
     }
 }
 
-/// No stories: the download failed, or every source of the category is turned off in the app's settings.
+/// Why a widget has no stories to show.
+enum EmptyReason {
+    /// Nothing could be downloaded, or every story is muted.
+    case noNews
+    /// Every source of the category is turned off in the app's settings.
+    case sourcesOff
+    /// The widget is set to a topic, and there are none in the app's settings.
+    case noTopics
+    /// No story mentions one of the topic's words.
+    case nothingOnTopic
+}
+
 struct EmptyStateView: View {
     let isSmall: Bool
-    var sourcesOff = false
+    var reason = EmptyReason.noNews
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(sourcesOff ? "Sources turned off" : "No headlines right now",
-                  systemImage: sourcesOff ? "eye.slash" : "wifi.exclamationmark")
+            Label(title, systemImage: symbolName)
                 .font(.system(size: 12, weight: .semibold))
             if !isSmall {
-                Text(sourcesOff ? "Turn them on in TechNews Settings." : "The widget will try again soon.")
+                Text(explanation)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+
+    private var title: LocalizedStringKey {
+        switch reason {
+        case .noNews: "No headlines right now"
+        case .sourcesOff: "Sources turned off"
+        case .noTopics: "No topics yet"
+        case .nothingOnTopic: "Nothing on this topic"
+        }
+    }
+
+    private var explanation: LocalizedStringKey {
+        switch reason {
+        case .noNews: "The widget will try again soon."
+        case .sourcesOff: "Turn them on in TechNews Settings."
+        case .noTopics: "Add one in TechNews Settings."
+        case .nothingOnTopic: "Stories appear here as soon as one mentions its words."
+        }
+    }
+
+    private var symbolName: String {
+        switch reason {
+        case .noNews: "wifi.exclamationmark"
+        case .sourcesOff: "eye.slash"
+        case .noTopics: "number"
+        case .nothingOnTopic: "text.magnifyingglass"
         }
     }
 }

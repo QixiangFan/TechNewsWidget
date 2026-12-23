@@ -7,16 +7,37 @@ import Translation
 /// The Settings window (⌘,). Settings the widget follows are stored in the App Group (see `NewsSettings`),
 /// and every change reloads the widgets.
 struct SettingsView: View {
+    @AppStorage(SettingsTab.key) private var tab = SettingsTab.general
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             GeneralSettings()
                 .tabItem { Label("General", systemImage: "gearshape") }
+                .tag(SettingsTab.general)
             ContentSettings()
                 .tabItem { Label("Content", systemImage: "line.3.horizontal.decrease.circle") }
+                .tag(SettingsTab.content)
+            TopicSettings()
+                .tabItem { Label("Topics", systemImage: "number") }
+                .tag(SettingsTab.topics)
             StorageSettings()
                 .tabItem { Label("Storage", systemImage: "internaldrive") }
+                .tag(SettingsTab.storage)
         }
         .frame(width: 500)
+    }
+}
+
+/// The tabs of the Settings window, which opens at the one used last.
+enum SettingsTab: String {
+    case general, content, topics, storage
+
+    static let key = "settingsTab"
+
+    /// Opens the Settings window at `tab`.
+    static func open(_ tab: SettingsTab, with openSettings: OpenSettingsAction) {
+        UserDefaults.standard.set(tab.rawValue, forKey: key)
+        openSettings()
     }
 }
 
@@ -309,7 +330,8 @@ private struct ContentSettings: View {
                     .settingsFooter()
             }
             Section {
-                MutedWordsEditor(storedWords: $mutedWords)
+                WordsEditor(words: Binding(get: { NewsSettings.lines(mutedWords) }, set: { mutedWords = $0.joined(separator: "\n") }),
+                            label: "Muted word", prompt: "Add words, e.g. crypto, 手机")
             } header: {
                 Text("Muted Words")
             } footer: {
@@ -413,13 +435,14 @@ private struct LanguageDownloadButton: View {
     }
 }
 
-/// The muted words as tags with a remove button, and a field that adds more.
-private struct MutedWordsEditor: View {
-    @Binding var storedWords: String
+/// Words as tags with a remove button, and a field that adds more: the muted words, or those of a topic.
+struct WordsEditor: View {
+    @Binding var words: [String]
+    let label: LocalizedStringKey
+    let prompt: LocalizedStringKey
     @State private var draft = ""
 
     var body: some View {
-        let words = NewsSettings.lines(storedWords)
         if !words.isEmpty {
             FlowLayout(spacing: 6) {
                 ForEach(words, id: \.self) { word in
@@ -429,7 +452,7 @@ private struct MutedWordsEditor: View {
             .padding(.vertical, 3)
         }
         HStack {
-            TextField("Muted word", text: $draft, prompt: Text("Add words, e.g. crypto, 手机"))
+            TextField(label, text: $draft, prompt: Text(prompt))
                 .labelsHidden()
                 .onSubmit(add)
             Button("Add", action: add)
@@ -437,21 +460,21 @@ private struct MutedWordsEditor: View {
         }
     }
 
-    /// Adds every comma-separated word in the field that isn't muted yet.
+    /// Adds every comma-separated word in the field that isn't there yet.
     private func add() {
-        var words = NewsSettings.lines(storedWords)
+        var words = words
         for word in Self.words(in: draft) where !words.contains(where: { $0.caseInsensitiveCompare(word) == .orderedSame }) {
             words.append(word)
         }
         withAnimation(.snappy) {
-            storedWords = words.joined(separator: "\n")
+            self.words = words
         }
         draft = ""
     }
 
     private func remove(_ word: String) {
         withAnimation(.snappy) {
-            storedWords = NewsSettings.lines(storedWords).filter { $0 != word }.joined(separator: "\n")
+            words.removeAll { $0 == word }
         }
     }
 
@@ -487,7 +510,7 @@ private struct WordTag: View {
 }
 
 /// Places its subviews in rows from left to right, starting a new row when one is full.
-private struct FlowLayout: Layout {
+struct FlowLayout: Layout {
     var spacing: CGFloat = 6
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -589,7 +612,7 @@ private struct StorageSettings: View {
 
 // MARK: - Pieces
 
-private extension View {
+extension View {
     /// Explanations under a section: small, gray and left-aligned (footers are right-aligned for buttons),
     /// wrapping instead of widening the window.
     func settingsFooter() -> some View {

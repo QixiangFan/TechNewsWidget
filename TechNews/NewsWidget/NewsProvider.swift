@@ -5,7 +5,7 @@ import WidgetKit
 
 struct NewsEntry: TimelineEntry {
     let date: Date
-    let category: NewsCategory
+    let section: NewsSection
     let style: StyleOption
     /// Headlines on the current page only, translated where `StoryTranslation` applies.
     var items: [NewsItem]
@@ -27,8 +27,8 @@ struct NewsEntry: TimelineEntry {
     let pageCount: Int
     /// Sample content (widget gallery), drawn redacted.
     var isPlaceholder = false
-    /// Every source of the category is turned off in the app's settings.
-    var sourcesOff = false
+    /// Shown when there are no `items`.
+    var emptyReason = EmptyReason.noNews
 }
 
 /// Supplies the widget's content. Downloads happen here, inside the sandboxed widget
@@ -54,20 +54,20 @@ struct NewsProvider: AppIntentTimelineProvider {
     private let thumbnailStore = ThumbnailStore.shared
 
     func placeholder(in context: Context) -> NewsEntry {
-        .sample(for: .all, style: .rich, family: context.family)
+        .sample(for: .category(.all), style: .rich, family: context.family)
     }
 
     func snapshot(for configuration: SelectCategoryIntent, in context: Context) async -> NewsEntry {
-        let category = configuration.category.newsCategory
-        let style = configuration.style
         let settings = NewsSettings.load()
+        let section = configuration.section(topics: settings.topics)
+        let style = configuration.style
         // The widget gallery needs an instant answer: cached headlines and pictures, or a redacted sample.
         if context.isPreview {
-            let cached = cachedNews(category, settings: settings)
+            let cached = cachedNews(section, settings: settings)
             guard !cached.items.isEmpty else {
-                return .sample(for: category, style: style, family: context.family)
+                return .sample(for: section, style: style, family: context.family)
             }
-            var entry = makeEntry(cached, category: category, style: style, settings: settings,
+            var entry = makeEntry(cached, section: section, style: style, settings: settings,
                                   translations: storedTranslations(of: cached, settings: settings),
                                   family: context.family, date: Date())
             if style == .rich {
@@ -77,23 +77,23 @@ struct NewsProvider: AppIntentTimelineProvider {
             return entry
         }
         let now = Date()
-        let (news, _) = await loadNews(category, settings: settings, now: now)
-        return await completeEntry(news, category: category, style: style, settings: settings, family: context.family,
+        let (news, _) = await loadNews(section, settings: settings, now: now)
+        return await completeEntry(news, section: section, style: style, settings: settings, family: context.family,
                                    date: now, translationBudget: .seconds(3)).entry
     }
 
     func timeline(for configuration: SelectCategoryIntent, in context: Context) async -> Timeline<NewsEntry> {
         let now = Date()
-        let category = configuration.category.newsCategory
         let settings = NewsSettings.load()
-        let (news, downloadFailed) = await loadNews(category, settings: settings, now: now)
+        let section = configuration.section(topics: settings.topics)
+        let (news, downloadFailed) = await loadNews(section, settings: settings, now: now)
         let (entry, translationsLeft) = await completeEntry(
-            news, category: category, style: configuration.style, settings: settings, family: context.family, date: now,
+            news, section: section, style: configuration.style, settings: settings, family: context.family, date: now,
             translationBudget: Self.translationBudget)
 
         var nextRefresh = downloadFailed
             ? now.addingTimeInterval(Self.retryInterval)
-            : max((library.oldestCheck(of: settings.sources(for: category), now: now) ?? now)
+            : max((library.oldestCheck(of: settings.sources(for: section), now: now) ?? now)
                       .addingTimeInterval(settings.refreshInterval.seconds),
                   now.addingTimeInterval(Self.minimumFetchInterval))
         if translationsLeft {
@@ -104,11 +104,11 @@ struct NewsProvider: AppIntentTimelineProvider {
 
     /// The entry with its pictures and translations. The pictures download while the stories are translated,
     /// those on this page first. `translationsLeft` is true when time ran out before every story was translated.
-    private func completeEntry(_ news: NewsList, category: NewsCategory, style: StyleOption, settings: NewsSettings,
+    private func completeEntry(_ news: NewsList, section: NewsSection, style: StyleOption, settings: NewsSettings,
                                family: WidgetFamily, date: Date,
                                translationBudget: Duration) async -> (entry: NewsEntry, translationsLeft: Bool) {
         let stored = storedTranslations(of: news, settings: settings)
-        let entry = makeEntry(news, category: category, style: style, settings: settings, translations: stored,
+        let entry = makeEntry(news, section: section, style: style, settings: settings, translations: stored,
                               family: family, date: date)
         async let thumbnails = loadThumbnails(for: entry, family: family)
         let (translations, ranOutOfTime) = await translateStories(
@@ -121,7 +121,7 @@ struct NewsProvider: AppIntentTimelineProvider {
     }
 
     /// Returns the headlines to show, after downloading the sources that are turned on when they are due.
-    private func loadNews(_ category: NewsCategory, settings: NewsSettings,
+    private func loadNews(_ section: NewsSection, settings: NewsSettings,
                           now: Date = Date()) async -> (NewsList, downloadFailed: Bool) {
         removeCacheOutsideAppGroup()
         NewsCache.shared.removeExpired(now: now)
@@ -137,21 +137,21 @@ struct NewsProvider: AppIntentTimelineProvider {
         var outcome = NewsLibrary.Outcome.notDue
         // Button taps reuse the cache, so the list doesn't change under the pointer. Reloads that macOS asks for in
         // between (other widgets, the widget starting again) find nothing due.
-        if !PageStore.consumeReuseCache(for: category) || cachedNews(category, settings: settings, now: now).items.isEmpty {
+        if !PageStore.consumeReuseCache(for: section.id) || cachedNews(section, settings: settings, now: now).items.isEmpty {
             outcome = await library.refresh(
-                settings.sources(for: category),
+                settings.sources(for: section),
                 // A minute early, in case the scheduled reload comes a little before its time.
                 every: max(settings.refreshInterval.seconds - 60, Self.minimumFetchInterval),
                 requestedAt: settings.refreshRequestedAt, now: now)
         }
-        let news = cachedNews(category, settings: settings, now: now)
-        PageStore.startOver(category, whenNewerThanShown: news.fetchedAt)
+        let news = cachedNews(section, settings: settings, now: now)
+        PageStore.startOver(section.id, whenNewerThanShown: news.fetchedAt)
         return (news, outcome == .failed)
     }
 
     /// The category's stories from the sources that are turned on.
-    private func cachedNews(_ category: NewsCategory, settings: NewsSettings, now: Date = Date()) -> NewsList {
-        library.list(from: settings.sources(for: category), including: category.includes, now: now)
+    private func cachedNews(_ section: NewsSection, settings: NewsSettings, now: Date = Date()) -> NewsList {
+        library.list(from: settings.sources(for: section), including: section.includes, now: now)
     }
 
     /// Before the App Group, the widget kept its cache in its own container; that copy is no longer read.
@@ -162,28 +162,28 @@ struct NewsProvider: AppIntentTimelineProvider {
 
     /// The current page of the stories the settings let through, in the order they ask for, showing the translations in
     /// `translations`.
-    private func makeEntry(_ news: NewsList, category: NewsCategory, style: StyleOption, settings: NewsSettings,
+    private func makeEntry(_ news: NewsList, section: NewsSection, style: StyleOption, settings: NewsSettings,
                            translations: [String: String], family: WidgetFamily, date: Date) -> NewsEntry {
         let allItems = news.items
         let items = shownStories(news, settings: settings, translations: translations)
         let perPage = family.headlinesPerPage(style: style)
         let pageCount = max(1, (items.count + perPage - 1) / perPage)
-        let position = PageStore.position(for: category)
+        let position = PageStore.position(for: section.id)
         // Wraps in both directions: position -1 is the last page.
         let page = (position % pageCount + pageCount) % pageCount
         let pageItems = Array(items.dropFirst(page * perPage).prefix(perPage))
         return NewsEntry(
             date: date,
-            category: category,
+            section: section,
             style: style,
             items: pageItems,
-            ranks: category.showsRanks ? Self.ranks(of: pageItems, in: allItems) : [:],
+            ranks: section.showsRanks ? Self.ranks(of: pageItems, in: allItems) : [:],
             readIDs: settings.dimsReadStories ? ReadStore.shared.readIDs(of: pageItems) : [],
             fetchedAt: news.fetchedAt,
             position: position,
             page: page,
             pageCount: pageCount,
-            sourcesOff: settings.sources(for: category).isEmpty
+            emptyReason: Self.emptyReason(of: news, section: section, settings: settings)
         )
     }
 
@@ -193,6 +193,13 @@ struct NewsProvider: AppIntentTimelineProvider {
         settings.storyOrder.arrange(news.items, topStoryIDs: news.topStoryIDs)
             .map { $0.translated(using: translations) }
             .filter(settings.shows)
+    }
+
+    private static func emptyReason(of news: NewsList, section: NewsSection, settings: NewsSettings) -> EmptyReason {
+        if case .topic = section, settings.topics.isEmpty { return .noTopics }
+        if settings.sources(for: section).isEmpty { return .sourcesOff }
+        if case .topic = section, news.items.isEmpty, news.fetchedAt != nil { return .nothingOnTopic }
+        return .noNews
     }
 
     /// Each story's position in the whole list, starting at 1.
@@ -273,54 +280,54 @@ extension WidgetFamily {
     }
 }
 
-/// Remembers the page position per category, in the widget extension's own defaults.
+/// Remembers the page position per category or topic (`NewsSection.id`), in the widget extension's own defaults.
 /// Widgets of different sizes share it and each wraps it into its own page count.
 enum PageStore {
     private static let defaults = UserDefaults.standard
 
-    static func position(for category: NewsCategory) -> Int {
-        defaults.integer(forKey: pageKey(category))
+    static func position(for sectionID: String) -> Int {
+        defaults.integer(forKey: pageKey(sectionID))
     }
 
     /// Moves `pages` forward, or back when negative.
-    static func turn(_ category: NewsCategory, by pages: Int) {
-        defaults.set(position(for: category) + pages, forKey: pageKey(category))
-        reuseCacheOnce(category)
+    static func turn(_ sectionID: String, by pages: Int) {
+        defaults.set(position(for: sectionID) + pages, forKey: pageKey(sectionID))
+        reuseCacheOnce(sectionID)
     }
 
     /// Makes the next reload show cached headlines instead of downloading, so a button
     /// tap never replaces the list (and resets the page) under the user's cursor.
-    static func reuseCacheOnce(_ category: NewsCategory) {
-        defaults.set(true, forKey: reuseKey(category))
+    static func reuseCacheOnce(_ sectionID: String) {
+        defaults.set(true, forKey: reuseKey(sectionID))
     }
 
     /// True once after `reuseCacheOnce`.
-    static func consumeReuseCache(for category: NewsCategory) -> Bool {
-        let reuse = defaults.bool(forKey: reuseKey(category))
+    static func consumeReuseCache(for sectionID: String) -> Bool {
+        let reuse = defaults.bool(forKey: reuseKey(sectionID))
         if reuse {
-            defaults.removeObject(forKey: reuseKey(category))
+            defaults.removeObject(forKey: reuseKey(sectionID))
         }
         return reuse
     }
 
     /// Back to the first page when newer headlines than the ones shown last have arrived, whoever downloaded them.
-    static func startOver(_ category: NewsCategory, whenNewerThanShown fetchedAt: Date?) {
-        guard let fetchedAt, defaults.object(forKey: shownKey(category)) as? Date != fetchedAt else { return }
-        defaults.set(fetchedAt, forKey: shownKey(category))
-        defaults.removeObject(forKey: pageKey(category))
+    static func startOver(_ sectionID: String, whenNewerThanShown fetchedAt: Date?) {
+        guard let fetchedAt, defaults.object(forKey: shownKey(sectionID)) as? Date != fetchedAt else { return }
+        defaults.set(fetchedAt, forKey: shownKey(sectionID))
+        defaults.removeObject(forKey: pageKey(sectionID))
     }
 
-    private static func pageKey(_ category: NewsCategory) -> String { "page.\(category.rawValue)" }
-    private static func shownKey(_ category: NewsCategory) -> String { "shown.\(category.rawValue)" }
-    private static func reuseKey(_ category: NewsCategory) -> String { "reuseCache.\(category.rawValue)" }
+    private static func pageKey(_ sectionID: String) -> String { "page.\(sectionID)" }
+    private static func shownKey(_ sectionID: String) -> String { "shown.\(sectionID)" }
+    private static func reuseKey(_ sectionID: String) -> String { "reuseCache.\(sectionID)" }
 }
 
 extension NewsEntry {
     /// Layout-only content for placeholders, the widget gallery and Xcode previews.
     /// The titles are clearly marked as samples; they are never shown as real news.
-    static func sample(for category: NewsCategory, style: StyleOption, family: WidgetFamily,
+    static func sample(for section: NewsSection, style: StyleOption, family: WidgetFamily,
                        redacted: Bool = true) -> NewsEntry {
-        let sources = NewsSource.sources(for: category)
+        let sources = section.sources
         let items = (0..<family.headlinesPerPage(style: style)).map { index in
             let source = sources[index % sources.count]
             let english = index.isMultiple(of: 2)
@@ -339,10 +346,10 @@ extension NewsEntry {
         }
         return NewsEntry(
             date: Date(),
-            category: category,
+            section: section,
             style: style,
             items: items,
-            ranks: category.showsRanks ? Dictionary(uniqueKeysWithValues: items.enumerated().map { ($1.id, $0 + 1) }) : [:],
+            ranks: section.showsRanks ? Dictionary(uniqueKeysWithValues: items.enumerated().map { ($1.id, $0 + 1) }) : [:],
             fetchedAt: Date(),
             position: 0,
             page: 0,

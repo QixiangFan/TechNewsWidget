@@ -10,6 +10,8 @@ enum CategoryOption: String, AppEnum {
     case english
     case hackerNews
     case github
+    /// One of the user's own, picked with `SelectCategoryIntent.topic`.
+    case topic
 
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Category")
     static var caseDisplayRepresentations: [Self: DisplayRepresentation] = [
@@ -19,14 +21,37 @@ enum CategoryOption: String, AppEnum {
         .english: "English Media",
         .hackerNews: "Hacker News",
         .github: "GitHub Trending",
+        .topic: "Custom Topic",
     ]
+}
 
-    init(_ category: NewsCategory) {
-        self = CategoryOption(rawValue: category.rawValue) ?? .all
+/// One of the user's topics, in the menu that appears for "Custom Topic".
+struct TopicEntity: AppEntity {
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Topic")
+    static var defaultQuery = TopicQuery()
+
+    let id: String
+    let name: String
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+
+    init(_ topic: NewsTopic) {
+        id = topic.id
+        name = topic.name
+    }
+}
+
+struct TopicQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [TopicEntity] {
+        NewsSettings.load().topics.filter { identifiers.contains($0.id) }.map(TopicEntity.init)
     }
 
-    var newsCategory: NewsCategory {
-        NewsCategory(rawValue: rawValue) ?? .all
+    func suggestedEntities() async throws -> [TopicEntity] {
+        NewsSettings.load().topics.map(TopicEntity.init)
+    }
+
+    func defaultResult() async -> TopicEntity? {
+        NewsSettings.load().topics.first.map(TopicEntity.init)
     }
 }
 
@@ -52,8 +77,37 @@ struct SelectCategoryIntent: WidgetConfigurationIntent {
     @Parameter(title: "Category", default: .all)
     var category: CategoryOption
 
+    @Parameter(title: "Topic")
+    var topic: TopicEntity?
+
     @Parameter(title: "Style", default: .rich)
     var style: StyleOption
+
+    /// Asks for the topic only where it is used.
+    static var parameterSummary: some ParameterSummary {
+        When(\.$category, .equalTo, .topic) {
+            Summary {
+                \.$category
+                \.$topic
+                \.$style
+            }
+        } otherwise: {
+            Summary {
+                \.$category
+                \.$style
+            }
+        }
+    }
+
+    /// What the widget shows, given the topics in Settings. A widget whose topic was deleted shows the first one
+    /// that is left, and without any topics an empty one.
+    func section(topics: [NewsTopic]) -> NewsSection {
+        guard category == .topic else {
+            return .category(NewsCategory(rawValue: category.rawValue) ?? .all)
+        }
+        let chosen = topics.first { $0.id == topic?.id } ?? topics.first
+        return .topic(chosen ?? NewsTopic(id: "topic", name: String(localized: "Custom Topic"), words: []))
+    }
 }
 
 /// The "next page" button in the widget header. Runs inside the widget extension,
@@ -62,17 +116,18 @@ struct NextPageIntent: AppIntent {
     static var title: LocalizedStringResource { "Next Page" }
     static var isDiscoverable: Bool { false }
 
-    @Parameter(title: "Category")
-    var category: CategoryOption
+    /// The `NewsSection.id` of what the widget shows.
+    @Parameter(title: "Section")
+    var sectionID: String
 
     init() {}
 
-    init(category: NewsCategory) {
-        self.category = CategoryOption(category)
+    init(section: NewsSection) {
+        sectionID = section.id
     }
 
     func perform() async throws -> some IntentResult {
-        PageStore.turn(category.newsCategory, by: 1)
+        PageStore.turn(sectionID, by: 1)
         return .result()
     }
 }
@@ -82,17 +137,18 @@ struct PreviousPageIntent: AppIntent {
     static var title: LocalizedStringResource { "Previous Page" }
     static var isDiscoverable: Bool { false }
 
-    @Parameter(title: "Category")
-    var category: CategoryOption
+    /// The `NewsSection.id` of what the widget shows.
+    @Parameter(title: "Section")
+    var sectionID: String
 
     init() {}
 
-    init(category: NewsCategory) {
-        self.category = CategoryOption(category)
+    init(section: NewsSection) {
+        sectionID = section.id
     }
 
     func perform() async throws -> some IntentResult {
-        PageStore.turn(category.newsCategory, by: -1)
+        PageStore.turn(sectionID, by: -1)
         return .result()
     }
 }
@@ -106,19 +162,20 @@ struct OpenArticleIntent: AppIntent {
     @Parameter(title: "Link")
     var url: URL
 
-    @Parameter(title: "Category")
-    var category: CategoryOption
+    /// The `NewsSection.id` of what the widget shows.
+    @Parameter(title: "Section")
+    var sectionID: String
 
     init() {}
 
-    init(url: URL, category: NewsCategory) {
+    init(url: URL, section: NewsSection) {
         self.url = url
-        self.category = CategoryOption(category)
+        sectionID = section.id
     }
 
     func perform() async throws -> some IntentResult {
         // WidgetKit reloads the widget after any button; keep the current page and skip downloading.
-        PageStore.reuseCacheOnce(category.newsCategory)
+        PageStore.reuseCacheOnce(sectionID)
         // Only web pages: the link comes from a feed.
         guard url.isWebAddress else { return .result() }
         // The reload that follows shows the story dimmed.

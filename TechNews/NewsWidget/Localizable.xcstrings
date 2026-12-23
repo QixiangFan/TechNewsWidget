@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Add one in TechNews Settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 TechNews 设置中添加。"
+          }
+        }
+      }
+    },
     "AI" : {
       "localizations" : {
         "zh-Hans" : {
@@ -77,6 +87,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择这个小组件显示哪类资讯。"
+          }
+        }
+      }
+    },
+    "Custom Topic" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义话题"
           }
         }
       }
@@ -191,6 +211,26 @@
         }
       }
     },
+    "No topics yet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有话题"
+          }
+        }
+      }
+    },
+    "Nothing on this topic" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时没有相关新闻"
+          }
+        }
+      }
+    },
     "Open Article" : {
       "localizations" : {
         "zh-Hans" : {
@@ -232,6 +272,16 @@
         }
       }
     },
+    "Section" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "板块"
+          }
+        }
+      }
+    },
     "Select Category" : {
       "localizations" : {
         "zh-Hans" : {
@@ -248,6 +298,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "来源已关闭"
+          }
+        }
+      }
+    },
+    "Stories appear here as soon as one mentions its words." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新闻提到相关的词时，就会显示在这里。"
           }
         }
       }
@@ -278,6 +338,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小组件稍后会自动重试。"
+          }
+        }
+      }
+    },
+    "Topic" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "话题"
           }
         }
       }
