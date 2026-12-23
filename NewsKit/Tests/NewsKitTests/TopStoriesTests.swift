@@ -117,7 +117,7 @@ private let hn = [
         let first = (0..<5).map { story("a\($0)", "a") }
         let second = (0..<5).map { story("b\($0)", "b") }
         let required = [second[4], first[0]]
-        let merged = NewsService.interleave([first, second], limit: 4, keeping: required)
+        let merged = NewsList.interleave([first, second], limit: 4, keeping: required)
         #expect(merged.count == 4)
         #expect(merged.map(\.title) == ["a0", "b0", "a1", "b4"])
     }

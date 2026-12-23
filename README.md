@@ -92,14 +92,15 @@ Sources are listed in [`NewsKit/Sources/NewsKit/NewsSource.swift`](NewsKit/Sourc
 
 ### Design
 
-- All sources are fetched concurrently with an 8 s timeout. If one source fails, the others still show.
+- All sources are fetched concurrently with an 8 s timeout. If one source fails, its earlier headlines stay and the others are updated.
+- **Downloaded once.** All widgets and the window share one copy of each source, so an "All" and an "AI" widget next to each other download every feed once, not twice. Categories are put together from that copy when they are shown.
 - A category's headlines are interleaved round-robin, so every source appears near the top.
-- **Small cache.** Each category is one JSON file, overwritten on every refresh. It holds at most 60 items, with titles truncated to 120 characters and summaries to 100, and is hard-capped at 64 KB. In practice all six files together take about 100 KB.
+- **Small cache.** Each source is one JSON file, overwritten on every refresh. It holds at most 30 items, with titles truncated to 120 characters and summaries to 100, and is hard-capped at 32 KB. In practice all ten files together take about 80 KB.
 - **Small thumbnails.** The widget only downloads pictures for the page on screen and asks the image host for a resized copy, so a 4 MB original arrives as about 17 KB. Thumbnails are stored as JPEGs of at most 320 px, typically 5–20 KB each; the lead story of the large sizes gets a sharper 640 px copy, typically about 30 KB. The folder is capped at 300 KB and drops the oldest first. Altogether the widget's cache stays under about 400 KB.
-- **Translations are made once.** They are kept in one small JSON file per language, keyed by a hash of the original text (so the file holds no copy of the news) and capped at 48 KB; typically it takes 5–30 KB. Translations no list has shown for 3 days are dropped. A widget refresh spends at most 6 seconds translating, the stories on screen first, and another refresh a minute later picks up the rest. The window translates the stories it shows and shares the translations with the widgets.
+- **Translations are made once.** They are kept in one small JSON file per language, keyed by a hash of the original text (so the file holds no copy of the news) and capped at 64 KB; typically it takes 5–30 KB. Translations no list has shown for 3 days are dropped. A widget refresh spends at most 6 seconds translating, the stories on screen first, and another refresh a minute later picks up the rest. The window translates the stories it shows and shares the translations with the widgets.
 - Networking uses an ephemeral `URLSession` with no `URLCache`, so feeds and images are never written to disk, apart from the thumbnails above. The app keeps pictures in memory only.
-- Cache files and thumbnails older than 3 days (or unreadable) are deleted on every widget refresh, including those of categories no widget shows any more.
-- The cache lives in the App Group's container, so the app's settings can show its size and clear it. Each file remembers which sources it was downloaded from, so turning a source on or off makes the widget download again.
+- Cache files and thumbnails older than 3 days (or unreadable) are deleted on every widget refresh, including those of sources that are turned off.
+- The cache lives in the App Group's container, so the app's settings can show its size and clear it.
 
 All limits live in [`NewsKit/Sources/NewsKit/NewsCache.swift`](NewsKit/Sources/NewsKit/NewsCache.swift).
 
@@ -230,14 +231,15 @@ AI 分类按标题里的词来挑，比如“AI”“大模型”“智能体”
 
 ### 设计
 
-- 所有来源并发请求，每个超时 8 秒；某个来源失败时，其他来源照常显示。
+- 所有来源并发请求，每个超时 8 秒；某个来源失败时，保留它上次的新闻，其他来源照常更新。
+- **只下载一次。** 所有小组件和窗口共用每个来源的同一份新闻，所以同时放“全部”和“AI”两个小组件时，每个来源只下载一次。各个分类在显示时从这份新闻里组合出来。
 - 同一分类里的多个来源轮流穿插排序，保证每个来源都能出现在靠前的位置。
-- **缓存很小。** 每个分类只存一个 JSON 文件，每次刷新整体覆盖；最多 60 条，标题截断到 120 字，摘要截断到 100 字，单个文件不超过 64 KB。实际六个文件合计约 100 KB。
+- **缓存很小。** 每个来源只存一个 JSON 文件，每次刷新整体覆盖；最多 30 条，标题截断到 120 字，摘要截断到 100 字，单个文件不超过 32 KB。实际十个文件合计约 80 KB。
 - **缩略图很小。** 小组件只下载当前页的图片，并请图床先把图缩小，一张 4 MB 的原图下载下来只有约 17 KB。缩略图存成最长边不超过 320 像素的 JPEG，一般每张 5–20 KB；大号和超大的头条用更清晰的 640 像素版本，一般约 30 KB。整个目录不超过 300 KB，超出时先删最旧的。小组件的全部缓存合计不超过约 400 KB。
-- **译文只翻译一次。** 每种语言的译文存成一个小 JSON 文件，以原文的哈希值作为键（文件里不存新闻原文），上限 48 KB，一般占 5–30 KB；3 天没有显示过的译文会被删除。小组件每次刷新最多花 6 秒翻译，先翻当前页，剩下的由一分钟后的下一次刷新接着翻。窗口会翻译它显示的资讯，并和小组件共用译文。
+- **译文只翻译一次。** 每种语言的译文存成一个小 JSON 文件，以原文的哈希值作为键（文件里不存新闻原文），上限 64 KB，一般占 5–30 KB；3 天没有显示过的译文会被删除。小组件每次刷新最多花 6 秒翻译，先翻当前页，剩下的由一分钟后的下一次刷新接着翻。窗口会翻译它显示的资讯，并和小组件共用译文。
 - 网络请求使用 ephemeral `URLSession`，并关闭了 `URLCache`，除了上面的缩略图，订阅原文和图片都不会写入磁盘。App 里的图片只放在内存中。
-- 每次小组件刷新时，都会删除超过 3 天或已损坏的缓存文件和缩略图，包括已经没有小组件在用的分类。
-- 缓存放在 App Group 的共享目录里，所以 App 的设置能显示缓存大小并清除缓存。每个缓存文件都记着自己是从哪些来源下载的，打开或关闭来源后，小组件会重新下载。
+- 每次小组件刷新时，都会删除超过 3 天或已损坏的缓存文件和缩略图，包括已经关闭的来源。
+- 缓存放在 App Group 的共享目录里，所以 App 的设置能显示缓存大小并清除缓存。
 
 所有上限都定义在 [`NewsKit/Sources/NewsKit/NewsCache.swift`](NewsKit/Sources/NewsKit/NewsCache.swift)。
 

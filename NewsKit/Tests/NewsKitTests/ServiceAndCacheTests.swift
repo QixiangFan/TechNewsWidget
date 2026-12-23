@@ -10,14 +10,23 @@ private func item(_ path: String, source: String = "s") -> NewsItem {
     @Test func alternatesBetweenSourcesAndDropsDuplicates() {
         let first = [item("a1"), item("shared"), item("a3")]
         let second = [item("b1"), item("shared"), item("b3"), item("b4")]
-        let merged = NewsService.interleave([first, second], limit: 100)
+        let merged = NewsList.interleave([first, second], limit: 100)
         #expect(merged.map(\.title) == ["a1", "b1", "shared", "a3", "b3", "b4"])
     }
 
     @Test func stopsAtLimit() {
         let list = (0..<10).map { item("i\($0)") }
-        #expect(NewsService.interleave([list], limit: 4).count == 4)
+        #expect(NewsList.interleave([list], limit: 4).count == 4)
     }
+}
+
+private final class RequestCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var counts: [String: Int] = [:]
+
+    func add(_ host: String) { lock.withLock { counts[host, default: 0] += 1 } }
+    func reset(_ host: String) { lock.withLock { counts[host] = 0 } }
+    func count(_ host: String) -> Int { lock.withLock { counts[host] ?? 0 } }
 }
 
 /// Answers requests to the hosts in `feeds` without the network, with a feed of two stories. Each host answers
@@ -26,8 +35,9 @@ private final class StubFeeds: URLProtocol {
     static let feeds: [String: (status: Int, delay: Double)] = [
         "a.example": (200, 0.15), "b.example": (200, 0.05), "c.example": (200, 0.1), "broken.example": (500, 0),
         // Its first story links to a local file.
-        "local.example": (200, 0),
+        "local.example": (200, 0), "shared.example": (200, 0.1),
     ]
+    static let requests = RequestCounter()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -38,6 +48,7 @@ private final class StubFeeds: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
             return
         }
+        Self.requests.add(host)
         let firstLink = host == "local.example" ? "file:///etc/hosts" : "https://\(host)/1"
         let body = """
             <rss version="2.0"><channel><title>\(host)</title>
@@ -54,29 +65,84 @@ private final class StubFeeds: URLProtocol {
     }
 }
 
+private func temporaryDirectory() -> URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent("NewsKitTests-\(UUID().uuidString)", isDirectory: true)
+}
+
 @Suite struct FetchTests {
-    private let service: NewsService = {
+    private let cache = NewsCache(directory: temporaryDirectory())
+    private let library: NewsLibrary
+    private let start = Date(timeIntervalSince1970: 1_790_000_000)
+
+    init() {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubFeeds.self]
-        return NewsService(session: URLSession(configuration: configuration))
-    }()
+        library = NewsLibrary(cache: cache, service: NewsService(session: URLSession(configuration: configuration)))
+    }
 
     private func sources(_ ids: [String]) -> [NewsSource] {
         ids.map { NewsSource(id: $0, name: $0, category: .english, url: "https://\($0).example/feed") }
     }
 
-    // scripts/package.sh also runs this optimized: Xcode 27's optimizer once broke this task group, so `fetch`
-    // stopped waiting after the first source answered and the release app crashed.
+    // scripts/package.sh also runs this optimized: Xcode 27's optimizer once broke the task group that did this,
+    // so it stopped waiting after the first source answered and the release app crashed.
     @Test func waitsForEverySourceAndReportsFailures() async {
-        let result = await service.fetch(sources(["a", "b", "c", "broken"]))
-        #expect(Set(result.items.map(\.sourceID)) == ["a", "b", "c"])
-        #expect(result.items.count == 6)
-        #expect(result.failedSourceIDs == ["broken"])
+        let sources = sources(["a", "b", "c", "broken"])
+        #expect(await library.refresh(sources, every: 3600, now: start) == .downloaded)
+        let list = library.list(from: sources, now: start)
+        #expect(list.items.map(\.sourceID) == ["a", "b", "c", "a", "b", "c"])
+        #expect(list.failedSourceIDs == ["broken"])
+        #expect(list.fetchedAt == start)
     }
 
     @Test func leavesOutStoriesThatDontLinkToTheWeb() async {
-        let result = await service.fetch(sources(["local"]))
-        #expect(result.items.map(\.url.absoluteString) == ["https://local.example/2"])
+        _ = await library.refresh(sources(["local"]), every: 3600, now: start)
+        #expect(library.list(from: sources(["local"]), now: start).items.map(\.url.absoluteString) == ["https://local.example/2"])
+    }
+
+    @Test func downloadsASourceOnceForEveryCategoryThatShowsIt() async throws {
+        #expect(await library.refresh(sources(["a", "b"]), every: 3600, now: start) == .downloaded)
+        #expect(await library.refresh(sources(["b"]), every: 3600, now: start.addingTimeInterval(60)) == .notDue)
+        // "c" is new, so it is downloaded, but "b" is recent enough to stay.
+        #expect(await library.refresh(sources(["b", "c"]), every: 3600, now: start.addingTimeInterval(60)) == .downloaded)
+        #expect(cache.load("b", now: start)?.fetchedAt == start)
+        // Once "a" and "b" are due, "c" comes along and all are in step.
+        let later = start.addingTimeInterval(3600)
+        #expect(await library.refresh(sources(["a", "b", "c"]), every: 3600, now: later) == .downloaded)
+        #expect(library.oldestCheck(of: sources(["a", "b", "c"]), now: later) == later)
+    }
+
+    @Test func sharesDownloadsThatRunAtTheSameTime() async {
+        StubFeeds.requests.reset("shared.example")
+        async let first = library.refresh(sources(["shared"]), every: 3600, now: start)
+        async let second = library.refresh(sources(["shared"]), every: 3600, now: start)
+        #expect(await [first, second] == [.downloaded, .downloaded])
+        #expect(StubFeeds.requests.count("shared.example") == 1)
+    }
+
+    @Test func keepsTheStoriesOfASourceThatStopsAnswering() async throws {
+        try cache.save(SourceNews(checkedAt: start, fetchedAt: start, items: [item("old", source: "broken")]), for: "broken")
+        let later = start.addingTimeInterval(7200)
+        #expect(await library.refresh(sources(["a", "broken"]), every: 3600, now: later) == .downloaded)
+        let list = library.list(from: sources(["broken"]), now: later)
+        #expect(list.items.map(\.title) == ["old"])
+        #expect(list.failedSourceIDs == ["broken"])
+        // It isn't asked again before the others are.
+        #expect(!library.isDue(sources(["broken"]), every: 3600, now: later.addingTimeInterval(60)))
+        #expect(library.list(from: sources(["broken"]), now: start.addingTimeInterval(CacheLimits.maxAge)).items.isEmpty)
+    }
+
+    @Test func staysDueWhenEverythingFails() async {
+        #expect(await library.refresh(sources(["broken"]), every: 3600, now: start) == .failed)
+        #expect(library.isDue(sources(["broken"]), every: 3600, now: start))
+    }
+
+    @Test func downloadsAgainWhenAsked() async {
+        _ = await library.refresh(sources(["a"]), every: 3600, now: start)
+        let request = start.addingTimeInterval(10)
+        #expect(library.isDue(sources(["a"]), every: 3600, requestedAt: request, now: request))
+        #expect(await library.refresh(sources(["a"]), every: 3600, requestedAt: request, now: request) == .downloaded)
+        #expect(!library.isDue(sources(["a"]), every: 3600, requestedAt: request, now: request))
     }
 }
 
@@ -120,88 +186,38 @@ private final class StubBytes: URLProtocol {
 }
 
 @Suite struct NewsCacheTests {
-    private func temporaryCache() -> NewsCache {
-        NewsCache(directory: FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsKitTests-\(UUID().uuidString)", isDirectory: true))
+    private let directory = temporaryDirectory()
+    private var cache: NewsCache { NewsCache(directory: directory) }
+    private let start = Date(timeIntervalSince1970: 1_790_000_000)
+
+    private func news(_ items: [NewsItem], at date: Date) -> SourceNews {
+        SourceNews(checkedAt: date, fetchedAt: date, items: items)
     }
 
     @Test func roundTripsAndExpires() throws {
-        let cache = temporaryCache()
-        let fetchedAt = Date(timeIntervalSince1970: 1_790_000_000)
-        try cache.save(CachedNews(fetchedAt: fetchedAt, items: [item("x")]), for: .english)
-
-        let loaded = try #require(cache.load(.english, now: fetchedAt.addingTimeInterval(60)))
-        #expect(loaded.items.map(\.title) == ["x"])
-        #expect(cache.load(.chinese, now: fetchedAt) == nil)
-        #expect(cache.load(.english, now: fetchedAt.addingTimeInterval(CacheLimits.maxAge + 1)) == nil)
+        try cache.save(news([item("x")], at: start), for: "verge")
+        #expect(cache.load("verge", now: start.addingTimeInterval(60))?.items.map(\.title) == ["x"])
+        #expect(cache.load("ars", now: start) == nil)
+        #expect(cache.load("verge", now: start.addingTimeInterval(CacheLimits.maxAge)) == nil)
     }
 
-    @Test func keepsTopStories() throws {
-        let cache = temporaryCache()
-        let fetchedAt = Date(timeIntervalSince1970: 1_790_000_000)
-        let items = [item("a"), item("b")]
-        try cache.save(CachedNews(fetchedAt: fetchedAt, items: items, topStoryIDs: [items[1].id]), for: .all)
-        #expect(cache.load(.all, now: fetchedAt)?.topStoryIDs == [items[1].id])
-    }
+    @Test func removesExpiredUnreadableAndOldFilesOnly() throws {
+        try cache.save(news([item("fresh")], at: start), for: "verge")
+        try cache.save(news([item("old")], at: start.addingTimeInterval(-CacheLimits.maxAge)), for: "github")
+        try Data("not json".utf8).write(to: directory.appendingPathComponent("source-hn.json"))
+        // Version 1.0's file for a category.
+        try Data("{}".utf8).write(to: directory.appendingPathComponent("news-all.json"))
+        try Data("keep".utf8).write(to: directory.appendingPathComponent("unrelated.json"))
 
-    @Test func removesExpiredAndUnreadableFilesOnly() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsKitTests-\(UUID().uuidString)", isDirectory: true)
-        let cache = NewsCache(directory: directory)
-        let now = Date(timeIntervalSince1970: 1_790_000_000)
-        try cache.save(CachedNews(fetchedAt: now, items: [item("fresh")]), for: .english)
-        try cache.save(CachedNews(fetchedAt: now.addingTimeInterval(-CacheLimits.maxAge - 1), items: [item("old")]), for: .github)
-        try Data("not json".utf8).write(to: directory.appendingPathComponent("news-chinese.json"))
-        try Data("keep".utf8).write(to: directory.appendingPathComponent("unrelated.txt"))
-
-        #expect(cache.removeExpired(now: now) == 2)
+        #expect(cache.removeExpired(now: start) == 3)
         let remaining = try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
-        #expect(remaining == ["news-english.json", "unrelated.txt"])
-        #expect(cache.load(.english, now: now)?.items.map(\.title) == ["fresh"])
-    }
-
-    @Test func loadDeletesExpiredFile() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsKitTests-\(UUID().uuidString)", isDirectory: true)
-        let cache = NewsCache(directory: directory)
-        let fetchedAt = Date(timeIntervalSince1970: 1_790_000_000)
-        try cache.save(CachedNews(fetchedAt: fetchedAt, items: [item("x")]), for: .hackerNews)
-
-        #expect(cache.load(.hackerNews, now: fetchedAt.addingTimeInterval(CacheLimits.maxAge + 1)) == nil)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
-    }
-
-    @Test func keepsAtMostMaxItemsPerCategory() throws {
-        let items = (0..<200).map { item("i\($0)") }
-        let data = try NewsCache.encode(CachedNews(fetchedAt: Date(), items: items))
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        #expect(try decoder.decode(CachedNews.self, from: data).items.count == CacheLimits.maxItemsPerCategory)
-    }
-
-    @Test func remembersRequestedSources() throws {
-        let cache = temporaryCache()
-        let fetchedAt = Date(timeIntervalSince1970: 1_790_000_000)
-        try cache.save(CachedNews(fetchedAt: fetchedAt, items: [item("x")], sourceIDs: ["verge", "ars"]), for: .english)
-        #expect(cache.load(.english, now: fetchedAt)?.sourceIDs == ["verge", "ars"])
-    }
-
-    @Test func readsCachesWrittenBeforeSourceIDs() throws {
-        let json = #"{"fetchedAt":1790000000,"items":[{"t":"x","u":"https://example.com/x","s":"hn"}]}"#
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        let cached = try decoder.decode(CachedNews.self, from: Data(json.utf8))
-        #expect(cached.items.map(\.title) == ["x"])
-        #expect(cached.sourceIDs == nil)
+        #expect(remaining == ["source-verge.json", "unrelated.json"])
     }
 
     @Test func measuresAndClearsHeadlinesAndThumbnails() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsKitTests-\(UUID().uuidString)", isDirectory: true)
-        let cache = NewsCache(directory: directory)
         #expect(cache.usage() == CacheUsage())
 
-        let written = try cache.save(CachedNews(fetchedAt: Date(), items: [item("x")]), for: .english)
+        let written = try cache.save(news([item("x")], at: Date()), for: "verge")
         let thumbs = directory.appendingPathComponent("thumbs", isDirectory: true)
         try FileManager.default.createDirectory(at: thumbs, withIntermediateDirectories: true)
         try Data(count: 1_000).write(to: thumbs.appendingPathComponent("a.jpg"))
@@ -216,14 +232,13 @@ private final class StubBytes: URLProtocol {
 
         #expect(cache.removeAll())
         #expect(cache.usage() == CacheUsage())
-        #expect(cache.load(.english) == nil)
+        #expect(cache.load("verge") == nil)
     }
 
     @Test func trimsItemsUntilFileFitsHardCap() throws {
-        // Very long URLs push 60 items well past the 64 KB cap.
+        // Very long URLs push 30 items well past the cap.
         let longPath = String(repeating: "p", count: 2_000)
-        let items = (0..<CacheLimits.maxItemsPerCategory).map { item("\(longPath)\($0)") }
-        let data = try NewsCache.encode(CachedNews(fetchedAt: Date(), items: items))
-        #expect(data.count <= CacheLimits.maxFileBytes)
+        let items = (0..<CacheLimits.maxItemsPerSource).map { item("\(longPath)\($0)") }
+        #expect(try NewsCache.encode(news(items, at: start)).count <= CacheLimits.maxFileBytes)
     }
 }

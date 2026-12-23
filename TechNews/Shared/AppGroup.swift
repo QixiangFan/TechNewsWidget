@@ -30,6 +30,11 @@ extension NewsCache {
     nonisolated static let shared = NewsCache(directory: AppGroup.cacheDirectory)
 }
 
+extension NewsLibrary {
+    /// The news both show, on top of `NewsCache.shared`.
+    nonisolated static let shared = NewsLibrary(cache: .shared)
+}
+
 extension ThumbnailStore {
     /// The widget's thumbnails, in a folder inside `NewsCache.shared`'s.
     nonisolated static let shared = ThumbnailStore(

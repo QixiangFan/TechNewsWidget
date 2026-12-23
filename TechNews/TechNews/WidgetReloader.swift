@@ -16,9 +16,9 @@ enum WidgetReloader {
         }
     }
 
-    /// Makes every widget download fresh headlines now, even if it downloaded a minute ago.
-    static func refreshNow() {
-        AppGroup.defaults.set(Date(), forKey: NewsSettings.Key.refreshRequestedAt)
+    /// Makes the widgets download every source that was last asked before `requestedAt`.
+    static func refreshNow(requestedAt: Date = Date()) {
+        AppGroup.defaults.set(requestedAt, forKey: NewsSettings.Key.refreshRequestedAt)
         WidgetCenter.shared.reloadAllTimelines()
     }
 }

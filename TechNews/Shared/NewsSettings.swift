@@ -76,9 +76,9 @@ nonisolated enum StoryOrder: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     /// `items` in this order, given the top stories picked when they were downloaded.
-    func arrange(_ items: [NewsItem], topStoryIDs: [String]?) -> [NewsItem] {
+    func arrange(_ items: [NewsItem], topStoryIDs: [String]) -> [NewsItem] {
         switch self {
-        case .topStoriesFirst: TopStories.movedToFront(items, ids: topStoryIDs ?? [])
+        case .topStoriesFirst: TopStories.movedToFront(items, ids: topStoryIDs)
         case .bySource: items
         }
     }

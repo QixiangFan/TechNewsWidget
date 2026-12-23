@@ -32,14 +32,14 @@ struct NewsEntry: TimelineEntry {
 }
 
 /// Supplies the widget's content. Downloads happen here, inside the sandboxed widget
-/// extension; the last good result is kept in the small `NewsCache`, and the pictures
-/// of the page on screen in `ThumbnailStore`, both in the App Group so the app can clear them.
+/// extension, through the `NewsLibrary` that all widgets and the app share, and the pictures of the
+/// page on screen are kept in `ThumbnailStore`; both live in the App Group.
 /// Stories in the other language are translated here too, a few seconds' worth per refresh
 /// (see `StoryTranslation`). Stories already opened are dimmed (see `ReadStore`). How often to
 /// download, which sources to use, which words to hide, whether to translate and whether to dim
 /// come from `NewsSettings`.
 struct NewsProvider: AppIntentTimelineProvider {
-    /// Retry delay after a download failed completely.
+    /// Retry delay after every download failed.
     static let retryInterval: TimeInterval = 15 * 60
     /// The shortest time between two downloads, and the soonest a refresh is scheduled.
     static let minimumFetchInterval: TimeInterval = 5 * 60
@@ -50,8 +50,7 @@ struct NewsProvider: AppIntentTimelineProvider {
 
     private static let logger = Logger(subsystem: "com.qixiangfan.TechNews", category: "Widget")
 
-    private let service = NewsService()
-    private let cache = NewsCache.shared
+    private let library = NewsLibrary.shared
     private let thumbnailStore = ThumbnailStore.shared
 
     func placeholder(in context: Context) -> NewsEntry {
@@ -64,7 +63,8 @@ struct NewsProvider: AppIntentTimelineProvider {
         let settings = NewsSettings.load()
         // The widget gallery needs an instant answer: cached headlines and pictures, or a redacted sample.
         if context.isPreview {
-            guard let cached = cache.load(category) else {
+            let cached = cachedNews(category, settings: settings)
+            guard !cached.items.isEmpty else {
                 return .sample(for: category, style: style, family: context.family)
             }
             var entry = makeEntry(cached, category: category, style: style, settings: settings,
@@ -93,7 +93,8 @@ struct NewsProvider: AppIntentTimelineProvider {
 
         var nextRefresh = downloadFailed
             ? now.addingTimeInterval(Self.retryInterval)
-            : max((news?.fetchedAt ?? now).addingTimeInterval(settings.refreshInterval.seconds),
+            : max((library.oldestCheck(of: settings.sources(for: category), now: now) ?? now)
+                      .addingTimeInterval(settings.refreshInterval.seconds),
                   now.addingTimeInterval(Self.minimumFetchInterval))
         if translationsLeft {
             nextRefresh = min(nextRefresh, now.addingTimeInterval(Self.translationRetryInterval))
@@ -103,7 +104,7 @@ struct NewsProvider: AppIntentTimelineProvider {
 
     /// The entry with its pictures and translations. The pictures download while the stories are translated,
     /// those on this page first. `translationsLeft` is true when time ran out before every story was translated.
-    private func completeEntry(_ news: CachedNews?, category: NewsCategory, style: StyleOption, settings: NewsSettings,
+    private func completeEntry(_ news: NewsList, category: NewsCategory, style: StyleOption, settings: NewsSettings,
                                family: WidgetFamily, date: Date,
                                translationBudget: Duration) async -> (entry: NewsEntry, translationsLeft: Bool) {
         let stored = storedTranslations(of: news, settings: settings)
@@ -112,19 +113,18 @@ struct NewsProvider: AppIntentTimelineProvider {
         async let thumbnails = loadThumbnails(for: entry, family: family)
         let (translations, ranOutOfTime) = await translateStories(
             news, pageItems: entry.items, settings: settings, stored: stored, budget: translationBudget,
-            downloaded: news?.fetchedAt == date)
+            downloaded: news.fetchedAt == date)
         var complete = entry
         complete.items = entry.items.map { $0.translated(using: translations) }
         complete.thumbnails = await thumbnails
         return (complete, ranOutOfTime)
     }
 
-    /// Returns the headlines to show, downloading them from the sources that are turned on when the
-    /// cache is not recent enough.
+    /// Returns the headlines to show, after downloading the sources that are turned on when they are due.
     private func loadNews(_ category: NewsCategory, settings: NewsSettings,
-                          now: Date = Date()) async -> (CachedNews?, downloadFailed: Bool) {
+                          now: Date = Date()) async -> (NewsList, downloadFailed: Bool) {
         removeCacheOutsideAppGroup()
-        cache.removeExpired(now: now)
+        NewsCache.shared.removeExpired(now: now)
         thumbnailStore.removeExpired(now: now)
         if !settings.translatesStories {
             TranslationStore.shared.removeAll()
@@ -134,36 +134,24 @@ struct NewsProvider: AppIntentTimelineProvider {
         } else {
             ReadStore.shared.removeAll()
         }
-        let reuseCache = PageStore.consumeReuseCache(for: category)
-        let cached = cache.load(category, now: now)
-        let sources = settings.sources(for: category)
-        guard !sources.isEmpty,
-              shouldDownload(cached: cached, sources: sources, reuseCache: reuseCache, settings: settings, now: now) else {
-            return (cached, false)
+        var outcome = NewsLibrary.Outcome.notDue
+        // Button taps reuse the cache, so the list doesn't change under the pointer. Reloads that macOS asks for in
+        // between (other widgets, the widget starting again) find nothing due.
+        if !PageStore.consumeReuseCache(for: category) || cachedNews(category, settings: settings, now: now).items.isEmpty {
+            outcome = await library.refresh(
+                settings.sources(for: category),
+                // A minute early, in case the scheduled reload comes a little before its time.
+                every: max(settings.refreshInterval.seconds - 60, Self.minimumFetchInterval),
+                requestedAt: settings.refreshRequestedAt, now: now)
         }
-        let result = await service.fetch(sources, for: category)
-        guard !result.items.isEmpty else {
-            return (cached, true)
-        }
-        let fresh = CachedNews(fetchedAt: now, items: result.items, sourceIDs: sources.map(\.id),
-                               topStoryIDs: result.topStoryIDs)
-        _ = try? cache.save(fresh, for: category)
-        PageStore.reset(category)
-        return (fresh, false)
+        let news = cachedNews(category, settings: settings, now: now)
+        PageStore.startOver(category, whenNewerThanShown: news.fetchedAt)
+        return (news, outcome == .failed)
     }
 
-    /// Button taps reuse the cache. Otherwise the widget downloads when sources were turned on or off,
-    /// when the app asked for fresh headlines, or when the refresh interval is up, so the reloads macOS
-    /// asks for in between (other widgets, the widget starting again) don't download or reset the page.
-    private func shouldDownload(cached: CachedNews?, sources: [NewsSource], reuseCache: Bool,
-                                settings: NewsSettings, now: Date) -> Bool {
-        guard let cached else { return true }
-        if reuseCache { return false }
-        if cached.sourceIDs != sources.map(\.id) { return true }
-        if let requested = settings.refreshRequestedAt, cached.fetchedAt < requested { return true }
-        // A minute early, in case the scheduled reload comes a little before its time.
-        let due = max(settings.refreshInterval.seconds - 60, Self.minimumFetchInterval)
-        return now.timeIntervalSince(cached.fetchedAt) >= due
+    /// The category's stories from the sources that are turned on.
+    private func cachedNews(_ category: NewsCategory, settings: NewsSettings, now: Date = Date()) -> NewsList {
+        library.list(from: settings.sources(for: category), including: category.includes, now: now)
     }
 
     /// Before the App Group, the widget kept its cache in its own container; that copy is no longer read.
@@ -173,11 +161,10 @@ struct NewsProvider: AppIntentTimelineProvider {
     }
 
     /// The current page of the stories the settings let through, in the order they ask for, showing the translations in
-    /// `translations`. Until a download with the current sources succeeds, the cache may still hold stories from a source
-    /// that was just turned off.
-    private func makeEntry(_ news: CachedNews?, category: NewsCategory, style: StyleOption, settings: NewsSettings,
+    /// `translations`.
+    private func makeEntry(_ news: NewsList, category: NewsCategory, style: StyleOption, settings: NewsSettings,
                            translations: [String: String], family: WidgetFamily, date: Date) -> NewsEntry {
-        let allItems = news?.items ?? []
+        let allItems = news.items
         let items = shownStories(news, settings: settings, translations: translations)
         let perPage = family.headlinesPerPage(style: style)
         let pageCount = max(1, (items.count + perPage - 1) / perPage)
@@ -192,7 +179,7 @@ struct NewsProvider: AppIntentTimelineProvider {
             items: pageItems,
             ranks: category.showsRanks ? Self.ranks(of: pageItems, in: allItems) : [:],
             readIDs: settings.dimsReadStories ? ReadStore.shared.readIDs(among: pageItems.map(\.id)) : [],
-            fetchedAt: news?.fetchedAt,
+            fetchedAt: news.fetchedAt,
             position: position,
             page: page,
             pageCount: pageCount,
@@ -202,8 +189,8 @@ struct NewsProvider: AppIntentTimelineProvider {
 
     /// The stories the settings let through, in the order they ask for, translated with `translations`. Muted words
     /// match the original and the translation.
-    private func shownStories(_ news: CachedNews?, settings: NewsSettings, translations: [String: String]) -> [NewsItem] {
-        settings.storyOrder.arrange(news?.items ?? [], topStoryIDs: news?.topStoryIDs)
+    private func shownStories(_ news: NewsList, settings: NewsSettings, translations: [String: String]) -> [NewsItem] {
+        settings.storyOrder.arrange(news.items, topStoryIDs: news.topStoryIDs)
             .map { $0.translated(using: translations) }
             .filter(settings.shows)
     }
@@ -227,8 +214,8 @@ struct NewsProvider: AppIntentTimelineProvider {
     // MARK: Translation
 
     /// Translations already made of the stories in `news`; none when translating is turned off.
-    private func storedTranslations(of news: CachedNews?, settings: NewsSettings) -> [String: String] {
-        guard settings.translatesStories, let news else { return [:] }
+    private func storedTranslations(of news: NewsList, settings: NewsSettings) -> [String: String] {
+        guard settings.translatesStories else { return [:] }
         return StoryTranslation.storedTranslations(of: news.items)
     }
 
@@ -236,10 +223,10 @@ struct NewsProvider: AppIntentTimelineProvider {
     /// pages show them, until `budget` runs out, and saves the new translations. After a download the stored ones of
     /// every story count as used, so they don't expire while the stories are cached. Returns the new translations and
     /// whether time ran out.
-    private func translateStories(_ news: CachedNews?, pageItems: [NewsItem], settings: NewsSettings,
+    private func translateStories(_ news: NewsList, pageItems: [NewsItem], settings: NewsSettings,
                                   stored: [String: String], budget: Duration,
                                   downloaded: Bool) async -> (translations: [String: String], ranOutOfTime: Bool) {
-        guard settings.translatesStories, let news, #available(macOS 26.4, *) else { return ([:], false) }
+        guard settings.translatesStories, #available(macOS 26.4, *) else { return ([:], false) }
         let shown = pageItems + shownStories(news, settings: settings, translations: stored)
         var seen = Set<String>()
         let missing = shown.map(\.untranslated).flatMap(\.translatableTexts).filter { text in
@@ -316,12 +303,15 @@ enum PageStore {
         return reuse
     }
 
-    /// Back to the first page, used after new headlines arrive.
-    static func reset(_ category: NewsCategory) {
+    /// Back to the first page when newer headlines than the ones shown last have arrived, whoever downloaded them.
+    static func startOver(_ category: NewsCategory, whenNewerThanShown fetchedAt: Date?) {
+        guard let fetchedAt, defaults.object(forKey: shownKey(category)) as? Date != fetchedAt else { return }
+        defaults.set(fetchedAt, forKey: shownKey(category))
         defaults.removeObject(forKey: pageKey(category))
     }
 
     private static func pageKey(_ category: NewsCategory) -> String { "page.\(category.rawValue)" }
+    private static func shownKey(_ category: NewsCategory) -> String { "shown.\(category.rawValue)" }
     private static func reuseKey(_ category: NewsCategory) -> String { "reuseCache.\(category.rawValue)" }
 }
 

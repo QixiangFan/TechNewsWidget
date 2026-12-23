@@ -117,21 +117,3 @@ private let feedSource = NewsSource(id: "test", name: "Test", category: .chinese
         #expect(item.imageURL == nil)
     }
 }
-
-@Suite struct CacheCompatibilityTests {
-    @Test func readsCachesWrittenBeforeSummariesAndImages() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("NewsKitTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let now = Date(timeIntervalSince1970: 1_790_000_000)
-        let oldFormat = #"{"fetchedAt": 1790000000, "items": [{"t": "Old", "u": "https:\/\/example.com\/old", "s": "hn"}]}"#
-        try Data(oldFormat.utf8).write(to: directory.appendingPathComponent("news-hackerNews.json"))
-
-        let news = try #require(NewsCache(directory: directory).load(.hackerNews, now: now))
-        let item = try #require(news.items.first)
-        #expect(news.topStoryIDs == nil)
-        #expect(item.title == "Old")
-        #expect(item.summary == nil)
-        #expect(item.imageURL == nil)
-    }
-}

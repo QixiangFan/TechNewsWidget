@@ -5,8 +5,8 @@ import SwiftUI
 /// Main window: a magazine front page for the selected category, with a masthead, category tabs
 /// that stay pinned while scrolling, a hero story and a grid of cards. Refresh also reloads the widgets.
 /// The most important stories come first unless Settings ask for one source after another.
-/// Stories that mention a muted word are left out. The window starts from the widgets' cache and
-/// downloads headlines again once they are older than the refresh interval chosen in Settings.
+/// Stories that mention a muted word are left out. The window shares its news with the widgets
+/// (see `NewsLibrary`) and downloads headlines again once they are older than the refresh interval chosen in Settings.
 /// Stories in the other language show their translation, with the original title under it
 /// (see `StoryTranslation`). Stories opened here or in a widget are dimmed (see `ReadingHistory`). The first time
 /// TechNews opens, the welcome sheet explains how to add a widget, and the status bar points to a newer release when
@@ -18,14 +18,14 @@ struct ContentView: View {
     @AppStorage(NewsSettings.Key.translatesStories, store: AppGroup.defaults) private var translatesStories = true
     @AppStorage(WelcomeView.shownKey) private var welcomeShown = false
     @State private var category: NewsCategory = .all
-    @State private var results: [NewsCategory: LoadedNews] = [:]
+    @State private var results: [NewsCategory: NewsList] = [:]
     @State private var loadingCategory: NewsCategory?
     /// Translations of the stories shown so far, keyed by original text.
     @State private var translations: [String: String] = [:]
     /// The category whose cards have played their entrance animation.
     @State private var revealedCategory: NewsCategory?
 
-    private let service = NewsService()
+    private let library = NewsLibrary.shared
     private let history = ReadingHistory.shared
     private static let margin: CGFloat = 32
     private static let topID = "top"
@@ -81,12 +81,8 @@ struct ContentView: View {
             WelcomeView()
         }
         .task(id: category) {
-            if results[category] == nil, let cached = widgetNews(for: category) {
-                results[category] = cached
-            }
-            if results[category].map(isOutdated) ?? true {
-                await load(category)
-            }
+            showCachedNews(of: category)
+            await load(category)
             reloadReadStories()
             // The new cards are laid out hidden first, then play their entrance.
             try? await Task.sleep(for: .milliseconds(40))
@@ -99,7 +95,7 @@ struct ContentView: View {
             // Checked every minute rather than timed exactly, so the window also catches up after the Mac sleeps.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
-                if loadingCategory == nil, results[category].map(isOutdated) == true {
+                if loadingCategory == nil {
                     await load(category)
                 }
                 reloadReadStories()
@@ -201,7 +197,9 @@ struct ContentView: View {
                 Circle()
                     .fill(current.failedSourceIDs.isEmpty ? Color.green : Color.orange)
                     .frame(width: 6, height: 6)
-                Text("Updated \(current.fetchedAt.formatted(date: .omitted, time: .shortened))")
+                if let fetchedAt = current.fetchedAt {
+                    Text("Updated \(fetchedAt.formatted(date: .omitted, time: .shortened))")
+                }
                 if !current.failedSourceIDs.isEmpty {
                     let names = current.failedSourceIDs.map { SourceStyle.name(for: $0) }
                     Text("Couldn't reach \(names.formatted(.list(type: .and)))")
@@ -222,22 +220,37 @@ struct ContentView: View {
 
     // MARK: Loading
 
-    private func load(_ category: NewsCategory) async {
-        loadingCategory = category
-        let result = await service.fetch(category)
-        // Switching categories cancels this task; keep what we had instead of storing errors.
-        guard !Task.isCancelled else {
-            if loadingCategory == category {
-                loadingCategory = nil
-            }
+    /// Downloads the category's sources when they are due, or all of them when `requestedAt` says so, and shows
+    /// what is there. The widgets show the same news, so they are told about a download.
+    private func load(_ category: NewsCategory, requestedAt: Date? = nil) async {
+        let sources = NewsSource.sources(for: category)
+        let interval = refreshInterval.seconds
+        guard library.isDue(sources, every: interval, requestedAt: requestedAt) else {
+            showCachedNews(of: category)
             return
         }
-        withAnimation(.smooth) {
-            results[category] = LoadedNews(items: result.items, topStoryIDs: result.topStoryIDs,
-                                           failedSourceIDs: result.failedSourceIDs, fetchedAt: Date())
+        loadingCategory = category
+        let outcome = await library.refresh(sources, every: interval, requestedAt: requestedAt)
+        if loadingCategory == category {
+            loadingCategory = nil
         }
-        loadingCategory = nil
+        if outcome == .downloaded {
+            WidgetReloader.reloadSoon()
+        }
+        // Shows that nothing could be loaded, rather than an endless skeleton.
+        let news = library.list(from: sources, including: category.includes)
+        withAnimation(.smooth) {
+            results[category] = news
+        }
         reloadReadStories()
+    }
+
+    /// Shows what the widgets or the window downloaded earlier; nothing when there is none yet.
+    private func showCachedNews(of category: NewsCategory) {
+        let news = library.list(from: NewsSource.sources(for: category), including: category.includes)
+        if news.fetchedAt != nil, news != results[category] {
+            results[category] = news
+        }
     }
 
     /// Picks up the stories of the shown category that were opened, also in the widgets.
@@ -245,20 +258,11 @@ struct ContentView: View {
         history.reload(among: results[category]?.items ?? [])
     }
 
-    /// The widget's cached headlines, so opening the window doesn't download what a widget just did.
-    /// Nil when the widget left out a source (the window shows every source) or the cache is missing.
-    private func widgetNews(for category: NewsCategory) -> LoadedNews? {
-        guard let cached = NewsCache.shared.load(category),
-              cached.sourceIDs == NewsSource.sources(for: category).map(\.id) else {
-            return nil
-        }
-        return LoadedNews(items: cached.items, topStoryIDs: cached.topStoryIDs ?? [], failedSourceIDs: [],
-                          fetchedAt: cached.fetchedAt)
-    }
-
     private func refresh() async {
-        await load(category)
-        WidgetReloader.refreshNow()
+        // The widgets then download only the sources this category doesn't have.
+        let now = Date()
+        await load(category, requestedAt: now)
+        WidgetReloader.refreshNow(requestedAt: now)
     }
 
     /// Shows the stored translations of the category's stories at once, then translates the others a few at a
@@ -281,11 +285,6 @@ struct ContentView: View {
             _ = try? TranslationStore.shared.save(batch)
             if Task.isCancelled { return }
         }
-    }
-
-    /// True once headlines are older than the refresh interval.
-    private func isOutdated(_ news: LoadedNews) -> Bool {
-        Date.now.timeIntervalSince(news.fetchedAt) >= refreshInterval.seconds
     }
 }
 
@@ -323,12 +322,7 @@ private struct Masthead: View {
     }
 }
 
-private struct LoadedNews {
-    let items: [NewsItem]
-    let topStoryIDs: [String]
-    let failedSourceIDs: [String]
-    let fetchedAt: Date
-
+private extension NewsList {
     /// The stories as cards in `order`, showing the translations in `translations`. Each card keeps its index in
     /// the downloaded list.
     func cards(in order: StoryOrder, translations: [String: String] = [:]) -> [Card] {

@@ -6,13 +6,15 @@ public enum CacheLimits {
     /// The largest feed or picture read from the network (the biggest feed is about 0.6 MB), so a source that
     /// sends something huge can't fill the widget's memory.
     public static let maxDownloadBytes = 4 * 1024 * 1024
-    /// Items kept per category: three pages of the extra-large widget.
+    /// Stories kept per source, so one busy feed can't crowd out the rest.
+    public static let maxItemsPerSource = 30
+    /// Stories shown per category: three pages of the extra-large widget.
     public static let maxItemsPerCategory = 60
     public static let maxTitleLength = 120
     public static let maxDetailLength = 80
     public static let maxSummaryLength = 100
-    /// Hard cap per category file; items are dropped from the end until the file fits.
-    public static let maxFileBytes = 64 * 1024
+    /// Hard cap per source's file, typically 5–15 KB; items are dropped from the end until the file fits.
+    public static let maxFileBytes = 32 * 1024
     /// Cached headlines and thumbnails older than this are deleted.
     public static let maxAge: TimeInterval = 3 * 24 * 60 * 60
     /// Thumbnails are JPEGs whose longer side is at most this many pixels (typically 5–20 KB each).
@@ -21,29 +23,26 @@ public enum CacheLimits {
     public static let leadThumbnailMaxPixelSize = 640
     /// Hard cap for all thumbnails together; the oldest are deleted first.
     public static let maxThumbnailBytes = 300 * 1024
-    /// Hard cap for the translations file of one language (see `TranslationStore`), typically 10–30 KB;
+    /// Hard cap for the translations file of one language (see `TranslationStore`), typically 10–40 KB;
     /// the translations used least recently are dropped first.
-    public static let maxTranslationBytes = 48 * 1024
+    public static let maxTranslationBytes = 64 * 1024
     /// Hard cap for the record of opened stories (see `ReadStore`), about 400 of them; the stories opened
     /// longest ago are dropped first.
     public static let maxReadBytes = 16 * 1024
 }
 
-public struct CachedNews: Codable, Sendable {
-    public let fetchedAt: Date
-    public let items: [NewsItem]
-    /// The sources that were asked for, so a change of sources can be told from a source that failed.
-    /// Nil in caches written before sources could be turned off.
-    public let sourceIDs: [String]?
-    /// The most important stories, most important first (see `TopStories`).
-    /// Nil in caches written before stories were ranked.
-    public let topStoryIDs: [String]?
+/// The latest stories of one source.
+public struct SourceNews: Codable, Sendable {
+    /// When the source was last asked, whether or not it answered.
+    public var checkedAt: Date
+    /// When `items` were downloaded; nil when the source never answered.
+    public var fetchedAt: Date?
+    public var items: [NewsItem]
 
-    public init(fetchedAt: Date, items: [NewsItem], sourceIDs: [String]? = nil, topStoryIDs: [String]? = nil) {
+    public init(checkedAt: Date, fetchedAt: Date?, items: [NewsItem]) {
+        self.checkedAt = checkedAt
         self.fetchedAt = fetchedAt
         self.items = items
-        self.sourceIDs = sourceIDs
-        self.topStoryIDs = topStoryIDs
     }
 }
 
@@ -63,11 +62,17 @@ public struct CacheUsage: Equatable, Sendable {
     public init() {}
 }
 
-/// Stores the last successful fetch of each category as one small JSON file, overwritten on every save.
+/// Stores the last successful fetch of each source as one small JSON file, overwritten on every save. The widgets
+/// and the app share the files, and every category is put together from them (see `NewsLibrary`), so a source is
+/// downloaded and stored once however many widgets show it.
 public struct NewsCache: Sendable {
     /// `<Caches>/TechNews`, which inside the sandboxed widget is its own container.
     public static let defaultDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("TechNews", isDirectory: true)
+
+    private static let filePrefix = "source-"
+    /// Up to version 1.0 there was one file per category.
+    private static let oldFilePrefix = "news-"
 
     private let directory: URL
 
@@ -75,30 +80,27 @@ public struct NewsCache: Sendable {
         self.directory = directory ?? Self.defaultDirectory
     }
 
-    /// Returns the cached news, or nil if there is none or it is older than `CacheLimits.maxAge`.
-    /// Expired or unreadable files are deleted on the spot.
-    public func load(_ category: NewsCategory, now: Date = Date()) -> CachedNews? {
-        let url = fileURL(for: category)
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        guard let cached = try? Self.decoder.decode(CachedNews.self, from: data),
-              now.timeIntervalSince(cached.fetchedAt) < CacheLimits.maxAge else {
-            try? FileManager.default.removeItem(at: url)
-            return nil
+    /// The cached news of a source, or nil if there is none or it was last checked more than `CacheLimits.maxAge` ago.
+    /// Stories downloaded longer ago than that are left out, in case the source has been failing since.
+    public func load(_ sourceID: String, now: Date = Date()) -> SourceNews? {
+        guard var news = read(fileURL(for: sourceID)), !Self.isExpired(news, now: now) else { return nil }
+        if let fetchedAt = news.fetchedAt, now.timeIntervalSince(fetchedAt) >= CacheLimits.maxAge {
+            news.fetchedAt = nil
+            news.items = []
         }
-        return cached
+        return news
     }
 
-    /// Deletes every expired or unreadable cache file, including those of categories no widget
-    /// shows any more (their files would otherwise never be overwritten). Returns how many were removed.
+    /// Deletes every expired or unreadable file, including those of sources that are turned off, and the files of
+    /// version 1.0. Returns how many were removed.
     @discardableResult
     public func removeExpired(now: Date = Date()) -> Int {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         var removed = 0
-        for url in files where url.lastPathComponent.hasPrefix("news-") && url.pathExtension == "json" {
-            let cached = (try? Data(contentsOf: url)).flatMap { try? Self.decoder.decode(CachedNews.self, from: $0) }
-            if let cached, now.timeIntervalSince(cached.fetchedAt) < CacheLimits.maxAge {
-                continue
-            }
+        for url in files where url.pathExtension == "json" {
+            let name = url.lastPathComponent
+            guard name.hasPrefix(Self.filePrefix) || name.hasPrefix(Self.oldFilePrefix) else { continue }
+            if name.hasPrefix(Self.filePrefix), let news = read(url), !Self.isExpired(news, now: now) { continue }
             if (try? FileManager.default.removeItem(at: url)) != nil {
                 removed += 1
             }
@@ -106,27 +108,24 @@ public struct NewsCache: Sendable {
         return removed
     }
 
-    /// Writes the cache for `category` and returns the number of bytes written.
+    /// Writes the news of a source and returns the number of bytes written.
     @discardableResult
-    public func save(_ news: CachedNews, for category: NewsCategory) throws -> Int {
+    public func save(_ news: SourceNews, for sourceID: String) throws -> Int {
         let data = try Self.encode(news)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: fileURL(for: category), options: .atomic)
+        try data.write(to: fileURL(for: sourceID), options: .atomic)
         return data.count
     }
 
     /// Encodes `news`, dropping items from the end until it fits in `CacheLimits.maxFileBytes`.
     /// Translated copies are stored as downloaded; translations live in `TranslationStore`.
-    public static func encode(_ news: CachedNews) throws -> Data {
-        var items = news.items.prefix(CacheLimits.maxItemsPerCategory).map(\.untranslated)
-        func encoded() throws -> Data {
-            try encoder.encode(CachedNews(fetchedAt: news.fetchedAt, items: items, sourceIDs: news.sourceIDs,
-                                          topStoryIDs: news.topStoryIDs))
-        }
-        var data = try encoded()
-        while data.count > CacheLimits.maxFileBytes, !items.isEmpty {
-            items.removeLast(max(1, items.count / 10))
-            data = try encoded()
+    public static func encode(_ news: SourceNews) throws -> Data {
+        var news = news
+        news.items = news.items.prefix(CacheLimits.maxItemsPerSource).map(\.untranslated)
+        var data = try encoder.encode(news)
+        while data.count > CacheLimits.maxFileBytes, !news.items.isEmpty {
+            news.items.removeLast(max(1, news.items.count / 10))
+            data = try encoder.encode(news)
         }
         return data
     }
@@ -144,7 +143,7 @@ public struct NewsCache: Sendable {
             if url.pathExtension == "jpg" {
                 usage.thumbnailBytes += values.fileSize ?? 0
                 usage.thumbnailCount += 1
-            } else if url.lastPathComponent.hasPrefix("news-"), url.pathExtension == "json" {
+            } else if url.lastPathComponent.hasPrefix(Self.filePrefix), url.pathExtension == "json" {
                 usage.headlineBytes += values.fileSize ?? 0
                 if let saved = values.contentModificationDate, saved > usage.lastSaved ?? .distantPast {
                     usage.lastSaved = saved
@@ -166,8 +165,16 @@ public struct NewsCache: Sendable {
         return (try? FileManager.default.removeItem(at: directory)) != nil
     }
 
-    private func fileURL(for category: NewsCategory) -> URL {
-        directory.appendingPathComponent("news-\(category.rawValue).json")
+    private func fileURL(for sourceID: String) -> URL {
+        directory.appendingPathComponent("\(Self.filePrefix)\(sourceID).json")
+    }
+
+    private func read(_ url: URL) -> SourceNews? {
+        (try? Data(contentsOf: url)).flatMap { try? Self.decoder.decode(SourceNews.self, from: $0) }
+    }
+
+    private static func isExpired(_ news: SourceNews, now: Date) -> Bool {
+        now.timeIntervalSince(news.checkedAt) >= CacheLimits.maxAge
     }
 
     private static let encoder: JSONEncoder = {

@@ -218,7 +218,7 @@ private func temporaryDirectory() -> URL {
 
     @Test func cachesStoriesAsDownloaded() throws {
         let item = story("Why the Bronze Age Collapsed").translated(using: translations)
-        let data = try NewsCache.encode(CachedNews(fetchedAt: Date(), items: [item]))
+        let data = try NewsCache.encode(SourceNews(checkedAt: Date(), fetchedAt: Date(), items: [item]))
         let json = try #require(String(data: data, encoding: .utf8))
         #expect(json.contains("Why the Bronze Age Collapsed"))
         #expect(!json.contains("青铜时代为何崩溃"))

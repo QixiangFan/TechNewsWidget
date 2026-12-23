@@ -153,16 +153,13 @@ for category in NewsCategory.allCases {
     }
 }
 
-print("\nCache size per category (limit \(CacheLimits.maxFileBytes / 1024) KB each):")
+print("\nCache size per source (limit \(CacheLimits.maxFileBytes / 1024) KB each):")
 var total = 0
-for category in NewsCategory.allCases {
-    let lists = NewsSource.sources(for: category).compactMap { itemsBySource[$0.id]?.filter(category.includes) }
-    let topStories = TopStories.pick(from: lists, now: Date())
-    let items = NewsService.interleave(lists, limit: CacheLimits.maxItemsPerCategory, keeping: topStories)
-    let bytes = try NewsCache.encode(CachedNews(fetchedAt: Date(), items: items,
-                                                topStoryIDs: topStories.map(\.id))).count
+for source in NewsSource.all {
+    guard let items = itemsBySource[source.id] else { continue }
+    let bytes = try NewsCache.encode(SourceNews(checkedAt: Date(), fetchedAt: Date(), items: items)).count
     total += bytes
-    let name = category.rawValue.padding(toLength: 14, withPad: " ", startingAt: 0)
+    let name = source.id.padding(toLength: 14, withPad: " ", startingAt: 0)
     print(String(format: "   \(name) %3d items  %6.1f KB", items.count, Double(bytes) / 1024))
 }
 print(String(format: "   total                    %6.1f KB", Double(total) / 1024))
