@@ -141,7 +141,7 @@ struct NewsProvider: AppIntentTimelineProvider {
               shouldDownload(cached: cached, sources: sources, reuseCache: reuseCache, settings: settings, now: now) else {
             return (cached, false)
         }
-        let result = await service.fetch(sources)
+        let result = await service.fetch(sources, for: category)
         guard !result.items.isEmpty else {
             return (cached, true)
         }

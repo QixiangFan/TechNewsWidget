@@ -1,7 +1,7 @@
 import NewsKit
 import SwiftUI
 
-/// The category tabs. The selected tab's colored capsule slides to the new tab; ⌘1–⌘5 switch tabs.
+/// The category tabs. The selected tab's colored capsule slides to the new tab; ⌘1–⌘6 switch tabs.
 struct CategoryBar: View {
     @Binding var selection: NewsCategory
     @Namespace private var namespace
@@ -38,7 +38,8 @@ private struct CategoryTab: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             }
-            .padding(.horizontal, 13)
+            // Six tabs just fit the narrowest window in English.
+            .padding(.horizontal, 11)
             .padding(.vertical, 7)
             .background {
                 if isSelected {

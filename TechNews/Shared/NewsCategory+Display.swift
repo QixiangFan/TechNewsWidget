@@ -8,6 +8,7 @@ extension NewsCategory {
     var localizedTitle: LocalizedStringResource {
         switch self {
         case .all: "All"
+        case .ai: "AI"
         case .chinese: "Chinese Media"
         case .english: "English Media"
         case .hackerNews: "Hacker News"
@@ -19,6 +20,7 @@ extension NewsCategory {
     var shortTitle: LocalizedStringResource {
         switch self {
         case .all: "All"
+        case .ai: "AI"
         case .chinese: "Chinese"
         case .english: "English"
         case .hackerNews: "Hacker News"
@@ -35,6 +37,7 @@ extension NewsCategory {
     var symbolName: String {
         switch self {
         case .all: "newspaper.fill"
+        case .ai: "sparkles"
         case .chinese: "globe.asia.australia.fill"
         case .english: "globe.americas.fill"
         case .hackerNews: "flame.fill"
@@ -46,6 +49,7 @@ extension NewsCategory {
     var accentColor: Color {
         switch self {
         case .all: .indigo
+        case .ai: .blue
         case .chinese: .red
         case .english: .purple
         case .hackerNews: .orange

@@ -37,11 +37,11 @@ public struct NewsService: Sendable {
 
     /// Fetches every source in `category` and interleaves them into one list.
     public func fetch(_ category: NewsCategory) async -> NewsFetchResult {
-        await fetch(NewsSource.sources(for: category))
+        await fetch(NewsSource.sources(for: category), for: category)
     }
 
-    /// Fetches `sources` and interleaves them into one list, in the order given.
-    public func fetch(_ sources: [NewsSource]) async -> NewsFetchResult {
+    /// Fetches `sources` and interleaves the stories that belong in `category` into one list, in the order given.
+    public func fetch(_ sources: [NewsSource], for category: NewsCategory = .all) async -> NewsFetchResult {
         var itemsBySource: [String: [NewsItem]] = [:]
         var failed: [String] = []
 
@@ -71,7 +71,7 @@ public struct NewsService: Sendable {
             }
         }
 
-        let lists = sources.compactMap { itemsBySource[$0.id] }
+        let lists = sources.compactMap { itemsBySource[$0.id]?.filter(category.includes) }
         // Picked from the full lists, so a story far down one feed still counts as coverage.
         let topStories = TopStories.pick(from: lists, now: Date())
         return NewsFetchResult(

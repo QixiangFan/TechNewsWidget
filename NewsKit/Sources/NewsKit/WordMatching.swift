@@ -16,7 +16,7 @@ extension NewsItem {
     }
 
     /// A regular expression that finds `word` in folded text, or nil for a blank word.
-    private static func pattern(for word: String) -> String? {
+    static func pattern(for word: String) -> String? {
         let word = word.trimmingCharacters(in: .whitespacesAndNewlines).foldedForMatching
         guard !word.isEmpty else { return nil }
         let escaped = NSRegularExpression.escapedPattern(for: word)

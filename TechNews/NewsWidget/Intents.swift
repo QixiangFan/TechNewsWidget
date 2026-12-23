@@ -5,6 +5,7 @@ import NewsKit
 /// Category choices shown when the user edits a widget.
 enum CategoryOption: String, AppEnum {
     case all
+    case ai
     case chinese
     case english
     case hackerNews
@@ -13,6 +14,7 @@ enum CategoryOption: String, AppEnum {
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Category")
     static var caseDisplayRepresentations: [Self: DisplayRepresentation] = [
         .all: "All",
+        .ai: "AI",
         .chinese: "Chinese Media",
         .english: "English Media",
         .hackerNews: "Hacker News",

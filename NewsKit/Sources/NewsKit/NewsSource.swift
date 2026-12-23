@@ -3,6 +3,8 @@ import Foundation
 /// A group of sources the user can pick for one widget instance.
 public enum NewsCategory: String, CaseIterable, Codable, Sendable {
     case all
+    /// Stories about AI from every source (see `AITopic`).
+    case ai
     case chinese
     case english
     case hackerNews
@@ -38,6 +40,13 @@ public struct NewsSource: Hashable, Sendable {
     }
 }
 
+extension NewsCategory {
+    /// Whether a story from one of the category's sources belongs in it. Only the AI category is choosy.
+    public func includes(_ item: NewsItem) -> Bool {
+        self == .ai ? AITopic.covers(item) : true
+    }
+}
+
 extension NewsSource {
     /// Every built-in source, in the order they are interleaved.
     public static let all: [NewsSource] = [
@@ -60,7 +69,10 @@ extension NewsSource {
     ]
 
     public static func sources(for category: NewsCategory) -> [NewsSource] {
-        category == .all ? all : all.filter { $0.category == category }
+        switch category {
+        case .all, .ai: all
+        case .chinese, .english, .hackerNews, .github: all.filter { $0.category == category }
+        }
     }
 
     public static func named(_ id: String) -> NewsSource? {

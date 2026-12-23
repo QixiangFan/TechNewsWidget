@@ -56,7 +56,7 @@ The ‹ and › buttons in the header turn to the previous and next page, wrappi
 
 ![The TechNews window: a lead story over a grid of cards](docs/images/window-en.jpg)
 
-The app lays out the same news as a magazine front page: a lead story across the top and a grid of cards below. ⌘1–⌘5 switch categories and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a card to mark it read or unread, or to copy or share its link. A translated card shows the original title under the translation. Closing the window quits the app; the widgets keep updating on their own.
+The app lays out the same news as a magazine front page: a lead story across the top and a grid of cards below. ⌘1–⌘6 switch categories and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a card to mark it read or unread, or to copy or share its link. A translated card shows the original title under the translation. Closing the window quits the app; the widgets keep updating on their own.
 
 ### Settings
 
@@ -78,6 +78,7 @@ The app and the widget share these settings and the widget's cache through an Ap
 
 | Category | Sources |
 |---|---|
+| AI | Stories about AI from every source below |
 | Chinese media | IT之家, 少数派, 爱范儿, 雷峰网 (RSS), 量子位 (WordPress API with RSS fallback) |
 | English media | The Verge, Ars Technica (RSS / Atom); TechCrunch ([WordPress REST API](https://developer.wordpress.org/rest-api/), which includes featured images, with its RSS feed as a fallback) |
 | Hacker News | Front page via the [Algolia HN API](https://hn.algolia.com/api) |
@@ -85,13 +86,15 @@ The app and the widget share these settings and the widget's cache through an Ap
 
 Summaries and pictures come from the sources themselves: the feed's description or the article's first paragraphs (with datelines, bylines, "read more" links and newsletter plugs removed), and the article's lead image. 少数派 and Hacker News provide no pictures, and Hacker News link posts have no summary.
 
+The AI category goes by the words in a title, such as "AI", "language model", "Claude" or "大模型"; for GitHub and 量子位 the summary counts too. No AI is involved. The words are listed in [`AITopic.swift`](NewsKit/Sources/NewsKit/AITopic.swift).
+
 Sources are listed in [`NewsKit/Sources/NewsKit/NewsSource.swift`](NewsKit/Sources/NewsKit/NewsSource.swift). To add or remove one, edit that list.
 
 ### Design
 
 - All sources are fetched concurrently with an 8 s timeout. If one source fails, the others still show.
 - A category's headlines are interleaved round-robin, so every source appears near the top.
-- **Small cache.** Each category is one JSON file, overwritten on every refresh. It holds at most 60 items, with titles truncated to 120 characters and summaries to 100, and is hard-capped at 64 KB. In practice all five files together take about 75 KB.
+- **Small cache.** Each category is one JSON file, overwritten on every refresh. It holds at most 60 items, with titles truncated to 120 characters and summaries to 100, and is hard-capped at 64 KB. In practice all six files together take about 100 KB.
 - **Small thumbnails.** The widget only downloads pictures for the page on screen and asks the image host for a resized copy, so a 4 MB original arrives as about 17 KB. Thumbnails are stored as JPEGs of at most 320 px, typically 5–20 KB each; the lead story of the large sizes gets a sharper 640 px copy, typically about 30 KB. The folder is capped at 300 KB and drops the oldest first. Altogether the widget's cache stays under about 400 KB.
 - **Translations are made once.** They are kept in one small JSON file per language, keyed by a hash of the original text (so the file holds no copy of the news) and capped at 48 KB; typically it takes 5–30 KB. Translations no list has shown for 3 days are dropped. A widget refresh spends at most 6 seconds translating, the stories on screen first, and another refresh a minute later picks up the rest. The window translates the stories it shows and shares the translations with the widgets.
 - Networking uses an ephemeral `URLSession` with no `URLCache`, so feeds and images are never written to disk, apart from the thumbnails above. The app keeps pictures in memory only.
@@ -191,7 +194,7 @@ TechNews 没有账号、没有广告，也不做任何统计。它只连接下�
 
 ![TechNews 窗口：顶部是头条，下面是卡片网格](docs/images/window-zh.jpg)
 
-App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面是卡片网格。⌘1–⌘5 切换分类，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按卡片可以标记为已读或未读，也可以拷贝或分享链接。翻译过的卡片会在译文下方显示原标题。关闭窗口即退出 App，小组件会自己继续更新。
+App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面是卡片网格。⌘1–⌘6 切换分类，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按卡片可以标记为已读或未读，也可以拷贝或分享链接。翻译过的卡片会在译文下方显示原标题。关闭窗口即退出 App，小组件会自己继续更新。
 
 ### 设置
 
@@ -213,6 +216,7 @@ App 和小组件通过 App Group（`<Team ID>.com.qixiangfan.TechNews`，见 `.e
 
 | 分类 | 来源 |
 |---|---|
+| AI | 从下面所有来源里挑出的 AI 新闻 |
 | 中文媒体 | IT之家、少数派、爱范儿、雷峰网（RSS）、量子位（WordPress API，失败时改用 RSS） |
 | 英文媒体 | The Verge、Ars Technica（RSS / Atom）；TechCrunch（[WordPress REST API](https://developer.wordpress.org/rest-api/)，带封面图，拿不到时改用 RSS） |
 | Hacker News | 首页，通过 [Algolia HN API](https://hn.algolia.com/api) 获取 |
@@ -220,13 +224,15 @@ App 和小组件通过 App Group（`<Team ID>.com.qixiangfan.TechNews`，见 `.e
 
 摘要和图片都来自各个来源自己：订阅里的简介或正文开头几段（去掉电头、署名、“查看全文”链接和公众号推广），以及文章的首图。少数派和 Hacker News 没有配图，Hacker News 的链接帖没有摘要。
 
+AI 分类按标题里的词来挑，比如“AI”“大模型”“智能体”“Claude”；GitHub 和量子位还会看摘要。这里不用 AI。这些词列在 [`AITopic.swift`](NewsKit/Sources/NewsKit/AITopic.swift) 里。
+
 来源清单在 [`NewsKit/Sources/NewsKit/NewsSource.swift`](NewsKit/Sources/NewsKit/NewsSource.swift)，增删来源改这个列表就行。
 
 ### 设计
 
 - 所有来源并发请求，每个超时 8 秒；某个来源失败时，其他来源照常显示。
 - 同一分类里的多个来源轮流穿插排序，保证每个来源都能出现在靠前的位置。
-- **缓存很小。** 每个分类只存一个 JSON 文件，每次刷新整体覆盖；最多 60 条，标题截断到 120 字，摘要截断到 100 字，单个文件不超过 64 KB。实际五个文件合计约 75 KB。
+- **缓存很小。** 每个分类只存一个 JSON 文件，每次刷新整体覆盖；最多 60 条，标题截断到 120 字，摘要截断到 100 字，单个文件不超过 64 KB。实际六个文件合计约 100 KB。
 - **缩略图很小。** 小组件只下载当前页的图片，并请图床先把图缩小，一张 4 MB 的原图下载下来只有约 17 KB。缩略图存成最长边不超过 320 像素的 JPEG，一般每张 5–20 KB；大号和超大的头条用更清晰的 640 像素版本，一般约 30 KB。整个目录不超过 300 KB，超出时先删最旧的。小组件的全部缓存合计不超过约 400 KB。
 - **译文只翻译一次。** 每种语言的译文存成一个小 JSON 文件，以原文的哈希值作为键（文件里不存新闻原文），上限 48 KB，一般占 5–30 KB；3 天没有显示过的译文会被删除。小组件每次刷新最多花 6 秒翻译，先翻当前页，剩下的由一分钟后的下一次刷新接着翻。窗口会翻译它显示的资讯，并和小组件共用译文。
 - 网络请求使用 ephemeral `URLSession`，并关闭了 `URLCache`，除了上面的缩略图，订阅原文和图片都不会写入磁盘。App 里的图片只放在内存中。

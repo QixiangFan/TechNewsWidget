@@ -142,7 +142,7 @@ for source in NewsSource.all {
 
 // The stories each category moves to the front, with the other outlets that reported them.
 for category in NewsCategory.allCases {
-    let lists = NewsSource.sources(for: category).compactMap { itemsBySource[$0.id] }
+    let lists = NewsSource.sources(for: category).compactMap { itemsBySource[$0.id]?.filter(category.includes) }
     let topStories = TopStories.pick(from: lists, now: Date())
     guard !topStories.isEmpty else { continue }
     let coverage = TopStories.coverage(in: lists)
@@ -156,7 +156,7 @@ for category in NewsCategory.allCases {
 print("\nCache size per category (limit \(CacheLimits.maxFileBytes / 1024) KB each):")
 var total = 0
 for category in NewsCategory.allCases {
-    let lists = NewsSource.sources(for: category).compactMap { itemsBySource[$0.id] }
+    let lists = NewsSource.sources(for: category).compactMap { itemsBySource[$0.id]?.filter(category.includes) }
     let topStories = TopStories.pick(from: lists, now: Date())
     let items = NewsService.interleave(lists, limit: CacheLimits.maxItemsPerCategory, keeping: topStories)
     let bytes = try NewsCache.encode(CachedNews(fetchedAt: Date(), items: items,
