@@ -21,7 +21,7 @@ final class ReadingHistory {
 
     /// Looks up which of `items` were opened, including in the widgets since the last look.
     func reload(among items: [NewsItem]) {
-        let read = isOn ? ReadStore.shared.readIDs(among: items.map(\.id)) : []
+        let read = isOn ? ReadStore.shared.readIDs(of: items) : []
         if read != readIDs {
             readIDs = read
         }
@@ -39,7 +39,7 @@ final class ReadingHistory {
 
     func markUnread(_ item: NewsItem) {
         guard isRead(item) else { return }
-        ReadStore.shared.markUnread([item.id])
+        ReadStore.shared.markUnread(item.allIDs)
         readIDs.remove(item.id)
         WidgetReloader.reloadSoon()
     }

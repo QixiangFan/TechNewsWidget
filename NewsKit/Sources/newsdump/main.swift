@@ -2,7 +2,7 @@ import Foundation
 import NewsKit
 
 // Usage:
-//   swift run newsdump                          Summary of every source, the top stories and the cache size per category.
+//   swift run newsdump                          Summary of every source, the top stories, the merged ones and the cache sizes.
 //   swift run newsdump <source>                 Every item from one source, e.g. `swift run newsdump hn`.
 //   swift run newsdump <source> --thumbnails    Also downloads and shrinks each item's image, printing the sizes.
 //   swift run newsdump <source> --translate     Also translates each item on this Mac (English into Chinese,
@@ -151,6 +151,15 @@ for category in NewsCategory.allCases {
         print("   \(index + 1). [\(item.sourceID)] \(item.title)")
         print("      also in: \((coverage[item.id] ?? []).sorted().joined(separator: ", "))")
     }
+}
+
+// The stories shown once although several outlets reported them.
+let everything = NewsSource.all.compactMap { itemsBySource[$0.id] }
+let mergedStories = TopStories.merged(everything).lists.joined().filter { $0.otherReports != nil }
+if !mergedStories.isEmpty { print("\nReported by several outlets, shown once:") }
+for item in mergedStories {
+    print("   · [\(item.sourceID)] \(item.title)")
+    for report in item.otherReports ?? [] { print("      also: [\(report.sourceID)] \(report.url.absoluteString)") }
 }
 
 print("\nCache size per source (limit \(CacheLimits.maxFileBytes / 1024) KB each):")

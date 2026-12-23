@@ -178,7 +178,7 @@ struct NewsProvider: AppIntentTimelineProvider {
             style: style,
             items: pageItems,
             ranks: category.showsRanks ? Self.ranks(of: pageItems, in: allItems) : [:],
-            readIDs: settings.dimsReadStories ? ReadStore.shared.readIDs(among: pageItems.map(\.id)) : [],
+            readIDs: settings.dimsReadStories ? ReadStore.shared.readIDs(of: pageItems) : [],
             fetchedAt: news.fetchedAt,
             position: position,
             page: page,

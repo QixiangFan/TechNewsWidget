@@ -294,10 +294,16 @@ struct Kicker: View {
                 Text(SourceStyle.name(for: item.sourceID))
                     .fontWeight(.bold)
                     .foregroundStyle(onPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                    .layoutPriority(1)
             }
             if let meta = item.detail ?? item.date?.newsTimestamp() {
                 Text(meta)
                     .foregroundStyle(onPhoto ? AnyShapeStyle(.white.opacity(0.78)) : AnyShapeStyle(.secondary))
+                    .layoutPriority(1)
+            }
+            if let otherReports = item.otherReportsLabel {
+                Text(otherReports)
+                    .foregroundStyle(onPhoto ? AnyShapeStyle(.white.opacity(0.78)) : AnyShapeStyle(.tertiary))
             }
         }
         .font(.system(size: 9, weight: .semibold))

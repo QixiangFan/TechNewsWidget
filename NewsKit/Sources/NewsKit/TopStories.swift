@@ -60,6 +60,46 @@ public enum TopStories {
         return front + items.filter { !frontIDs.contains($0.id) }
     }
 
+    // MARK: Merging
+
+    /// Two titles tell the same story when they share this many uncommon words…
+    static let sharedWordsToMerge = 3.0
+    /// …and those make up this much of the shorter title. Merging hides a story behind another, so it takes more than
+    /// `sharedWordsForSameStory`: a review of a product isn't its launch.
+    static let sharedPartToMerge = 0.5
+    static let maxTimeBetweenReports: TimeInterval = 48 * 60 * 60
+
+    /// `lists` with the stories that several outlets report kept once, naming the others in `otherReports`, and the ID
+    /// of the story that now stands in for each story left out. The one that stays has a picture if any has, and is
+    /// otherwise the one its outlet puts highest. Roundups and GitHub repositories are never merged.
+    public static func merged(_ lists: [[NewsItem]]) -> (lists: [[NewsItem]], standIns: [String: String]) {
+        let stories = Story.all(in: lists).filter { !$0.isDigest && $0.item.source?.kind != .githubTrending }
+            .sorted { first, second in
+                let hasPicture = (first.item.imageURL != nil, second.item.imageURL != nil)
+                return hasPicture.0 != hasPicture.1 ? hasPicture.0 : first.position < second.position
+            }
+        var standIns: [String: String] = [:]
+        var reports: [String: [NewsItem.Report]] = [:]
+        for (index, story) in stories.enumerated() where standIns[story.item.id] == nil {
+            var sourceIDs: Set<String> = [story.item.sourceID]
+            for other in stories[(index + 1)...]
+            where standIns[other.item.id] == nil && other.item.id != story.item.id
+                && !sourceIDs.contains(other.item.sourceID) && story.tellsTheSame(as: other) {
+                standIns[other.item.id] = story.item.id
+                sourceIDs.insert(other.item.sourceID)
+                reports[story.item.id, default: []].append(.init(sourceID: other.item.sourceID, url: other.item.url))
+            }
+        }
+        let kept = lists.map { list in
+            list.filter { standIns[$0.id] == nil }.map { item in
+                var item = item
+                item.otherReports = reports[item.id]
+                return item
+            }
+        }
+        return (kept, standIns)
+    }
+
     // MARK: Scoring
 
     /// The other outlets reporting the same thing as each story.
@@ -86,6 +126,8 @@ public enum TopStories {
         let position: Int
         /// A morning roundup and the like: it backs up the stories it mentions but is never picked itself.
         let isDigest: Bool
+        /// How many words the title has, counted like shared words.
+        var length = 0.0
         /// The title's words that few other titles use.
         var uncommonWords: Set<String> = []
 
@@ -93,13 +135,24 @@ public enum TopStories {
             item.sourceID != other.item.sourceID && sharedWords(with: other) >= TopStories.sharedWordsForSameStory
         }
 
+        /// Whether the two can be shown as one story (see `merged(_:)`).
+        func tellsTheSame(as other: Story) -> Bool {
+            let shared = sharedWords(with: other)
+            guard shared >= TopStories.sharedWordsToMerge,
+                  shared >= TopStories.sharedPartToMerge * min(length, other.length) else { return false }
+            guard let date = item.date, let otherDate = other.item.date else { return true }
+            return abs(date.timeIntervalSince(otherDate)) <= TopStories.maxTimeBetweenReports
+        }
+
         /// How many uncommon words two titles share. A pair of Chinese characters counts half, since a
         /// three-character word such as 智能体 gives two pairs and pairs such as 美元 are common anyway.
         func sharedWords(with other: Story) -> Double {
             if item.id == other.item.id { return .infinity }
-            return uncommonWords.intersection(other.uncommonWords).reduce(0) { total, word in
-                total + (word.first?.isASCII == true ? 1 : 0.5)
-            }
+            return Self.count(uncommonWords.intersection(other.uncommonWords))
+        }
+
+        private static func count(_ words: Set<String>) -> Double {
+            words.reduce(0) { total, word in total + (word.first?.isASCII == true ? 1 : 0.5) }
         }
 
         /// Every story of `lists`, with the words that appear in only a few of all the titles.
@@ -120,6 +173,7 @@ public enum TopStories {
             let maxTitles = max(3, titles.count * 6 / 100)
             return titles.map { story, words in
                 var story = story
+                story.length = count(words)
                 story.uncommonWords = words.filter { titlesUsing[$0, default: 0] <= maxTitles }
                 return story
             }

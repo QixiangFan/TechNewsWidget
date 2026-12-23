@@ -93,6 +93,7 @@ Sources are listed in [`NewsKit/Sources/NewsKit/NewsSource.swift`](NewsKit/Sourc
 ### Design
 
 - All sources are fetched concurrently with an 8 s timeout. If one source fails, its earlier headlines stay and the others are updated.
+- **Reported twice, shown once.** When outlets run the same story, one card or row stands for all of them and says "also in The Verge". The one with a picture stays, and right-clicking its card in the window opens the others. Headlines have to share at least three uncommon words that make up half of the shorter one, within 48 hours, so some repeats still get through; hiding a different story would be worse.
 - **Downloaded once.** All widgets and the window share one copy of each source, so an "All" and an "AI" widget next to each other download every feed once, not twice. Categories are put together from that copy when they are shown.
 - A category's headlines are interleaved round-robin, so every source appears near the top.
 - **Small cache.** Each source is one JSON file, overwritten on every refresh. It holds at most 30 items, with titles truncated to 120 characters and summaries to 100, and is hard-capped at 32 KB. In practice all ten files together take about 80 KB.
@@ -118,7 +119,7 @@ Requires Swift 5.10+ (Xcode or the Command Line Tools) on macOS 14+.
 
 ```sh
 cd NewsKit
-swift run newsdump                     # summary of every source plus the cache size per category
+swift run newsdump                     # summary of every source, merged stories and cache sizes
 swift run newsdump hn                  # every item from one source, with summaries and image URLs
                                        # (ithome, sspai, ifanr, leiphone, qbitai, verge, techcrunch, ars, hn, github)
 swift run newsdump verge --thumbnails  # also download that source's thumbnails and print their sizes
@@ -232,6 +233,7 @@ AI 分类按标题里的词来挑，比如“AI”“大模型”“智能体”
 ### 设计
 
 - 所有来源并发请求，每个超时 8 秒；某个来源失败时，保留它上次的新闻，其他来源照常更新。
+- **重复的新闻只显示一次。** 几家媒体报道同一件事时，只留一条，并注明“另见 The Verge”。优先留下有配图的那条；在窗口里右键点按卡片，可以打开其他媒体的报道。两个标题要有至少三个相同的少见词、占较短标题的一半以上，并且发布时间相差不超过 48 小时，才算同一件事。所以偶尔还会看到重复的，但这好过把另一条新闻误藏起来。
 - **只下载一次。** 所有小组件和窗口共用每个来源的同一份新闻，所以同时放“全部”和“AI”两个小组件时，每个来源只下载一次。各个分类在显示时从这份新闻里组合出来。
 - 同一分类里的多个来源轮流穿插排序，保证每个来源都能出现在靠前的位置。
 - **缓存很小。** 每个来源只存一个 JSON 文件，每次刷新整体覆盖；最多 30 条，标题截断到 120 字，摘要截断到 100 字，单个文件不超过 32 KB。实际十个文件合计约 80 KB。
@@ -257,7 +259,7 @@ AI 分类按标题里的词来挑，比如“AI”“大模型”“智能体”
 
 ```sh
 cd NewsKit
-swift run newsdump                     # 所有来源概况 + 每个分类的缓存大小
+swift run newsdump                     # 所有来源概况、合并的新闻和缓存大小
 swift run newsdump hn                  # 某个来源的全部条目，含摘要和图片地址
                                        # （可选：ithome, sspai, ifanr, leiphone, qbitai, verge, techcrunch, ars, hn, github）
 swift run newsdump verge --thumbnails  # 同时下载这个来源的缩略图，并打印大小

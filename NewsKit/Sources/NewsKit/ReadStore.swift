@@ -23,6 +23,12 @@ public struct ReadStore: Sendable {
         return Set(ids.filter { read.contains(TranslationStore.key(for: $0)) })
     }
 
+    /// The IDs of the stories in `items` that were opened in the last `CacheLimits.maxAge`, at any outlet.
+    public func readIDs(of items: [NewsItem], now: Date = Date()) -> Set<String> {
+        let read = readIDs(among: items.flatMap(\.allIDs), now: now)
+        return Set(items.filter { !read.isDisjoint(with: $0.allIDs) }.map(\.id))
+    }
+
     /// Remembers `ids` as opened now.
     public func markRead(_ ids: some Sequence<String>, now: Date = Date()) {
         let keys = Set(ids.map(TranslationStore.key(for:)))

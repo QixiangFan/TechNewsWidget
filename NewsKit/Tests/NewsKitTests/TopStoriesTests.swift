@@ -122,3 +122,50 @@ private let hn = [
         #expect(merged.map(\.title) == ["a0", "b0", "a1", "b4"])
     }
 }
+
+/// Titles are from the real feeds.
+@Suite struct MergeTests {
+    private func story(_ title: String, _ sourceID: String, hoursAgo: Double = 1, image: Bool = false) -> NewsItem {
+        NewsItem(title: title, url: URL(string: "https://\(sourceID).example/\(abs(title.hashValue))")!, sourceID: sourceID,
+                 date: Date(timeIntervalSince1970: 1_790_000_000 - hoursAgo * 3600),
+                 imageURL: image ? URL(string: "https://img.example/a.jpg") : nil)
+    }
+
+    @Test func showsAStoryOnceWithTheOtherOutlets() throws {
+        let verge = story("Friend’s AI pendant is now $999 per month", "verge")
+        let techcrunch = story("Friend’s AI pendant now does errands — for a whopping $999 a month", "techcrunch", image: true)
+        let other = story("Pikmin 4 is one of Nintendo’s best Switch games", "verge")
+        let (lists, standIns) = TopStories.merged([[verge, other], [techcrunch]])
+        // The one with a picture stays.
+        #expect(lists.map { $0.map(\.id) } == [[other.id], [techcrunch.id]])
+        #expect(lists[1][0].otherReports == [.init(sourceID: "verge", url: verge.url)])
+        #expect(lists[0][0].otherReports == nil)
+        #expect(standIns == [verge.id: techcrunch.id])
+        #expect(lists[1][0].allIDs == [techcrunch.id, verge.id])
+    }
+
+    @Test(arguments: [
+        ("Moonshot Kimi 3.2 Flash", "实测 Kimi 首款 Flash 模型，养一只鹈鹕的钱，现在可以开一家动物园了"),
+        ("Claude 5.6 kills guaranteed JSON outputs and bills you when it fails", "Claude 5.6 深夜登场：能力越来越强，禁区越来越多"),
+        ("SpaceX recovered Starship and its booster together for the first time",
+         "Is SpaceX's Starship finally \"operational\"? Yes, with a few caveats."),
+    ])
+    func keepsStoriesOnTheSameSubjectApart(_ first: String, _ second: String) {
+        #expect(TopStories.merged([[story(first, "hn")], [story(second, "ifanr")]]).standIns.isEmpty)
+    }
+
+    @Test func keepsReportsDaysApartAndRoundupsApart() {
+        let title = "Slate starts truck production in Indiana"
+        #expect(TopStories.merged([[story(title, "ars")], [story(title, "techcrunch", hoursAgo: 60)]]).standIns.isEmpty)
+        #expect(TopStories.merged([[story("早报｜" + title, "ifanr")], [story(title, "ars")]]).standIns.isEmpty)
+    }
+
+    @Test func aMergedStoryIsReadWhereverItWasOpened() {
+        let store = ReadStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        let title = "Slate starts truck production in Indiana"
+        let lists = TopStories.merged([[story(title, "ars")], [story(title, "techcrunch")]]).lists
+        let merged = lists[0][0]
+        store.markRead([merged.allIDs[1]])
+        #expect(store.readIDs(of: [merged]) == [merged.id])
+    }
+}

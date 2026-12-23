@@ -26,6 +26,14 @@ extension NewsItem {
         return original.title
     }
 
+    /// "also in TechCrunch" or "also in 2 outlets", for a story that other outlets report too.
+    var otherReportsLabel: LocalizedStringResource? {
+        guard let otherReports, let first = otherReports.first else { return nil }
+        return otherReports.count == 1
+            ? "also in \(SourceStyle.name(for: first.sourceID))"
+            : "also in \(otherReports.count) outlets"
+    }
+
     /// "mubi.com" for a Hacker News link, used where the story has no picture.
     var domain: String? {
         guard let host = url.host else { return nil }

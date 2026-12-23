@@ -89,6 +89,26 @@
         }
       }
     },
+    "also in %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另见 %@"
+          }
+        }
+      }
+    },
+    "also in %lld outlets" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 家报道"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "localizations" : {
         "zh-Hans" : {
@@ -635,6 +655,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开“应用程序”文件夹"
+          }
+        }
+      }
+    },
+    "Open at %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 %@ 的报道"
           }
         }
       }

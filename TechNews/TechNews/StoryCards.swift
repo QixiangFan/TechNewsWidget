@@ -288,10 +288,16 @@ struct StoryKicker: View {
                 Text(SourceStyle.name(for: item.sourceID))
                     .fontWeight(.bold)
                     .foregroundStyle(onDark ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                    .layoutPriority(1)
             }
             if showsSource || item.detail == nil, let date = item.date {
                 Text(date, format: .relative(presentation: .named))
                     .foregroundStyle(onDark ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.secondary))
+                    .layoutPriority(1)
+            }
+            if let otherReports = item.otherReportsLabel {
+                Text(otherReports)
+                    .foregroundStyle(onDark ? AnyShapeStyle(.white.opacity(0.75)) : AnyShapeStyle(.tertiary))
             }
         }
         .font(.system(size: size, weight: .semibold))
@@ -341,6 +347,12 @@ struct StoryMenu: View {
         Button("Open in Browser", systemImage: "safari") {
             ReadingHistory.shared.markRead(item)
             openURL(item.url)
+        }
+        ForEach(item.otherReports ?? [], id: \.url) { report in
+            Button("Open at \(SourceStyle.name(for: report.sourceID))", systemImage: "arrow.up.right.square") {
+                ReadingHistory.shared.markRead(item)
+                openURL(report.url)
+            }
         }
         if dimsReadStories {
             if ReadingHistory.shared.isRead(item) {

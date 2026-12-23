@@ -14,6 +14,8 @@ public struct NewsItem: Codable, Hashable, Identifiable, Sendable {
     /// The article's lead image. Only this address is cached with the headline; the image itself
     /// is downloaded as a small thumbnail by `ThumbnailStore`.
     public let imageURL: URL?
+    /// The same story at other outlets, when this copy stands in for them in a list (see `TopStories.merged(_:)`).
+    public internal(set) var otherReports: [Report]?
     /// The original title and summary when this copy shows their translations (see `translated(using:)`).
     /// Only for display: it is never cached.
     public private(set) var original: Original?
@@ -23,7 +25,21 @@ public struct NewsItem: Codable, Hashable, Identifiable, Sendable {
         public let summary: String?
     }
 
+    /// The story at another outlet.
+    public struct Report: Codable, Hashable, Sendable {
+        public let sourceID: String
+        public let url: URL
+
+        private enum CodingKeys: String, CodingKey {
+            case sourceID = "s"
+            case url = "u"
+        }
+    }
+
     public var id: String { url.absoluteString }
+
+    /// The IDs of the story at every outlet. It counts as opened when one of them was.
+    public var allIDs: [String] { [id] + (otherReports ?? []).map(\.url.absoluteString) }
 
     public var source: NewsSource? { NewsSource.named(sourceID) }
 
@@ -49,6 +65,7 @@ public struct NewsItem: Codable, Hashable, Identifiable, Sendable {
         case detail = "x"
         case summary = "m"
         case imageURL = "i"
+        case otherReports = "o"
     }
 }
 

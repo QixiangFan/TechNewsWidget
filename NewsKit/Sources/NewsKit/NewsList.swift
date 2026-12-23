@@ -2,7 +2,8 @@ import Foundation
 
 /// The stories of a category, put together from the cached news of its sources (see `NewsLibrary`).
 public struct NewsList: Equatable, Sendable {
-    /// Interleaved by source, at most `CacheLimits.maxItemsPerCategory`.
+    /// Interleaved by source, with a story that several outlets report shown once
+    /// (`NewsItem.otherReports`), at most `CacheLimits.maxItemsPerCategory`.
     public let items: [NewsItem]
     /// The most important stories (see `TopStories`), all of them in `items`, most important first.
     public let topStoryIDs: [String]
@@ -14,9 +15,16 @@ public struct NewsList: Equatable, Sendable {
     /// `news` holds each source's cached news in the order the sources take turns; `includes` picks the stories
     /// that belong in the category.
     init(_ news: [(sourceID: String, news: SourceNews?)], including includes: (NewsItem) -> Bool, now: Date) {
-        let lists = news.map { ($0.news?.items ?? []).filter(includes) }
-        // Picked from the full lists, so a story far down one feed still counts as coverage.
-        let topStories = TopStories.pick(from: lists, now: now)
+        let reports = news.map { ($0.news?.items ?? []).filter(includes) }
+        let (lists, standIns) = TopStories.merged(reports)
+        // Picked from every report, so a story far down one feed still counts as coverage, then looked up among
+        // the ones that are kept.
+        let kept = Dictionary(lists.joined().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var topStories: [NewsItem] = []
+        for story in TopStories.pick(from: reports, now: now) {
+            guard let item = kept[standIns[story.id] ?? story.id], !topStories.contains(item) else { continue }
+            topStories.append(item)
+        }
         items = Self.interleave(lists, limit: CacheLimits.maxItemsPerCategory, keeping: topStories)
         topStoryIDs = topStories.map(\.id)
         failedSourceIDs = news.filter { entry in
