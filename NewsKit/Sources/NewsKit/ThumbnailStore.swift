@@ -146,7 +146,8 @@ public struct ThumbnailStore: Sendable {
         case "s3.ifanr.com":
             // Qiniu: the whole query is the processing command.
             components.query = "imageMogr2/thumbnail/\(width)x/format/jpg/quality/70"
-        case "imgslim.geekpark.net":
+        case "static.leiphone.com":
+            // Qiniu again, with its other resizing command.
             components.query = "imageView2/2/w/\(width)/format/jpg/q/70"
         case "platform.theverge.com", "techcrunch.com":
             // WordPress image CDN.

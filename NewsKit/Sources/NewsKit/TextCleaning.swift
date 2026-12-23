@@ -79,9 +79,10 @@ extension String {
     }
 
     /// Paragraphs that are never part of the story: newsletter plugs ("#欢迎关注…"), quoted promos,
-    /// image captions ("▲ …"), bylines and credits ("作者｜…", "头图来源：…") and paywall notices.
+    /// image captions ("▲ …"), bylines and credits ("作者｜…", "头图来源：…"), paywall notices
+    /// and the heading of a roundup's contents ("要闻提示").
     private var isBoilerplate: Bool {
-        range(of: #"^([#>▲△]|(作者|编辑|撰文|责编|责任编辑|题图|头图|图片|图源|来源|头图来源|图片来源)\s*[｜|:：/]|本文为会员文章)"#,
+        range(of: #"^([#>▲△]|(作者|编辑|撰文|责编|责任编辑|题图|头图|图片|图源|来源|头图来源|图片来源)\s*[｜|丨:：/]|本文为会员文章|要闻提示$)"#,
               options: .regularExpression) != nil
     }
 

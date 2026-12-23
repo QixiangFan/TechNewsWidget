@@ -142,17 +142,30 @@ final class FeedParser: NSObject, XMLParserDelegate {
 /// Picks usable image addresses out of feed markup.
 enum FeedImage {
     private static let imgSource = try! NSRegularExpression(
-        pattern: #"<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']"#, options: .caseInsensitive)
+        pattern: #"<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>"#, options: .caseInsensitive)
 
     /// The first `<img>` in `html` that makes a usable thumbnail.
     static func firstImage(inHTML html: String, relativeTo articleURL: URL) -> URL? {
         for match in imgSource.matches(in: html, range: NSRange(html.startIndex..., in: html)) {
+            if let tag = Range(match.range, in: html), isDecoration(html[tag]) { continue }
             if let range = Range(match.range(at: 1), in: html),
                let url = url(from: String(html[range]), relativeTo: articleURL) {
                 return url
             }
         }
         return nil
+    }
+
+    /// Whether an `<img>` from a WeChat article (雷峰网), which states its size as `data-ratio` (height ÷ width) and
+    /// `data-w` (pixels), is a column's banner, an event's tall poster or an icon rather than a picture of the story.
+    private static func isDecoration(_ tag: Substring) -> Bool {
+        func number(_ attribute: String) -> Double? {
+            tag.range(of: attribute + #"="[0-9.]+"#, options: .regularExpression)
+                .flatMap { Double(tag[$0].dropFirst(attribute.count + 2)) }
+        }
+        if let ratio = number("data-ratio"), ratio < 0.3 || ratio > 1.5 { return true }
+        if let width = number("data-w"), width < 200 { return true }
+        return false
     }
 
     /// Resolves `string` against the article's address and rejects what makes a poor thumbnail:

@@ -78,7 +78,7 @@ The app and the widget share these settings and the widget's cache through an Ap
 
 | Category | Sources |
 |---|---|
-| Chinese media | IT之家, 少数派, 爱范儿, 极客公园 (RSS) |
+| Chinese media | IT之家, 少数派, 爱范儿, 雷峰网 (RSS), 量子位 (WordPress API with RSS fallback) |
 | English media | The Verge, Ars Technica (RSS / Atom); TechCrunch ([WordPress REST API](https://developer.wordpress.org/rest-api/), which includes featured images, with its RSS feed as a fallback) |
 | Hacker News | Front page via the [Algolia HN API](https://hn.algolia.com/api) |
 | GitHub | [Trending](https://github.com/trending) (daily), with the GitHub search API as a fallback |
@@ -116,7 +116,7 @@ Requires Swift 5.10+ (Xcode or the Command Line Tools) on macOS 14+.
 cd NewsKit
 swift run newsdump                     # summary of every source plus the cache size per category
 swift run newsdump hn                  # every item from one source, with summaries and image URLs
-                                       # (ithome, sspai, ifanr, geekpark, verge, techcrunch, ars, hn, github)
+                                       # (ithome, sspai, ifanr, leiphone, qbitai, verge, techcrunch, ars, hn, github)
 swift run newsdump verge --thumbnails  # also download that source's thumbnails and print their sizes
 swift run newsdump hn --translate      # also translate that source on this Mac (macOS 26.4+) and print the translations
 swift test                             # offline parser, cache, thumbnail and translation-rule tests
@@ -213,7 +213,7 @@ App 和小组件通过 App Group（`<Team ID>.com.qixiangfan.TechNews`，见 `.e
 
 | 分类 | 来源 |
 |---|---|
-| 中文媒体 | IT之家、少数派、爱范儿、极客公园（RSS） |
+| 中文媒体 | IT之家、少数派、爱范儿、雷峰网（RSS）、量子位（WordPress API，失败时改用 RSS） |
 | 英文媒体 | The Verge、Ars Technica（RSS / Atom）；TechCrunch（[WordPress REST API](https://developer.wordpress.org/rest-api/)，带封面图，拿不到时改用 RSS） |
 | Hacker News | 首页，通过 [Algolia HN API](https://hn.algolia.com/api) 获取 |
 | GitHub | [Trending](https://github.com/trending) 日榜，拿不到时改用 GitHub 搜索 API |
@@ -251,7 +251,7 @@ App 和小组件通过 App Group（`<Team ID>.com.qixiangfan.TechNews`，见 `.e
 cd NewsKit
 swift run newsdump                     # 所有来源概况 + 每个分类的缓存大小
 swift run newsdump hn                  # 某个来源的全部条目，含摘要和图片地址
-                                       # （可选：ithome, sspai, ifanr, geekpark, verge, techcrunch, ars, hn, github）
+                                       # （可选：ithome, sspai, ifanr, leiphone, qbitai, verge, techcrunch, ars, hn, github）
 swift run newsdump verge --thumbnails  # 同时下载这个来源的缩略图，并打印大小
 swift run newsdump hn --translate      # 同时在本机翻译这个来源（需要 macOS 26.4+），并打印译文
 swift test                             # 离线的解析、缓存、缩略图和翻译规则测试

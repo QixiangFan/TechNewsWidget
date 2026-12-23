@@ -168,8 +168,9 @@ public enum TopStories {
         return words
     }
 
+    /// Named a roundup, or a title that strings three or more stories together with "；".
     static func isDigest(_ title: String) -> Bool {
-        title.range(of: #"早报|早知道|日报|周报|晚报|速递|\b(morning|digest|roundup)\b"#,
+        title.range(of: #"；.+；|早报|早知道|日报|周报|晚报|速递|\b(morning|digest|roundup)\b"#,
                     options: [.regularExpression, .caseInsensitive]) != nil
     }
 

@@ -9,7 +9,8 @@ enum SourceStyle {
         case "ithome": .red
         case "sspai": .pink
         case "ifanr": .blue
-        case "geekpark": .teal
+        case "leiphone": .teal
+        case "qbitai": Color(red: 0.78, green: 0.60, blue: 0.05)
         case "verge": .purple
         case "techcrunch": .green
         case "ars": .brown
@@ -29,7 +30,8 @@ enum SourceStyle {
         case "ithome": "IT"
         case "sspai": "少"
         case "ifanr": "爱"
-        case "geekpark": "极"
+        case "leiphone": "雷"
+        case "qbitai": "量"
         case "verge": "V"
         case "techcrunch": "TC"
         case "ars": "ars"

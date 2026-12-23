@@ -64,6 +64,8 @@ private let hn = [
         #expect(TopStories.isDigest("派早报：OpenAI 发布 Dot 智能体"))
         #expect(TopStories.isDigest("The Morning After: Apple's new CEO"))
         #expect(!TopStories.isDigest("Mornington Peninsula gets fiber"))
+        #expect(TopStories.isDigest("买电视送的「终身会员」12 年失效；DeepSeek 将收费；黄仁勋致歉"))
+        #expect(!TopStories.isDigest("星舰完整回收；马斯克：下一步入轨"))
     }
 
     @Test func commonChineseWordsAloneDoNotMatch() {

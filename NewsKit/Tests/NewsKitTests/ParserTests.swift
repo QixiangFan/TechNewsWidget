@@ -151,6 +151,20 @@ private let feedSource = NewsSource(id: "test", name: "Test", category: .english
         #expect(items[1].imageURL == nil)
     }
 
+    /// 量子位: no Jetpack, so the featured image comes embedded, with or without smaller sizes.
+    @Test func readsEmbeddedWordPressImages() throws {
+        func post(_ embedded: String) -> String {
+            #"{"link": "https://www.qbitai.com/1.html", "title": {"rendered": "标题"}, "_embedded": \#(embedded)}"#
+        }
+        let json = "[" + [
+            post(#"{"wp:featuredmedia": [{"source_url": "https://q.com/a.jpg", "media_details": {"sizes": {"medium_large": {"width": 768, "source_url": "https://q.com/a-768.jpg"}, "post-thumbnail": {"width": 1200, "source_url": "https://q.com/a-1200.jpg"}, "full": {"width": 1390, "source_url": "https://q.com/a.jpg"}}}}]}"#),
+            post(#"{"wp:featuredmedia": [{"source_url": "https://q.com/b.webp", "media_details": {"sizes": []}}]}"#),
+            post(#"{"wp:featuredmedia": [{"code": "rest_post_invalid_id", "message": "Invalid post ID."}]}"#),
+        ].joined(separator: ",") + "]"
+        let items = try WordPressFetcher.parse(Data(json.utf8), source: NewsSource.named("qbitai")!)
+        #expect(items.map { $0.imageURL?.absoluteString } == ["https://q.com/a-1200.jpg", "https://q.com/b.webp", nil])
+    }
+
     @Test func wordPressFallsBackToTheSiteFeed() {
         let api = NewsSource.named("techcrunch")!.url
         #expect(WordPressFetcher.feedURL(for: api).absoluteString == "https://techcrunch.com/feed/")

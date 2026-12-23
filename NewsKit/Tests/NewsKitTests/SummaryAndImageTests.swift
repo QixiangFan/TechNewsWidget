@@ -27,6 +27,9 @@ private let feedSource = NewsSource(id: "test", name: "Test", category: .chinese
         let geekpark = "<p>作者｜Techno 之王</p><p>编辑｜靖宇</p><p>头图来源：Manus</p><p>当地时间 9 月 28 日，外媒披露了一份招股书。</p>"
         #expect(geekpark.summaryText(maxLength: 100) == "当地时间 9 月 28 日，外媒披露了一份招股书。")
 
+        let leiphone = "<p>要闻提示</p><p>&nbsp; 作者丨黄艳冰</p><p>编辑丨姚单</p><p>雷峰网独家获悉，公司已完成融资。</p>"
+        #expect(leiphone.summaryText(maxLength: 100) == "雷峰网独家获悉，公司已完成融资。")
+
         let promo = "<p>&gt;下载少数派客户端，解锁全新阅读体验</p><p>本文为会员文章，订阅后可阅读全文。</p>"
         #expect(promo.summaryText(maxLength: 100) == "")
     }
@@ -55,6 +58,17 @@ private let feedSource = NewsSource(id: "test", name: "Test", category: .chinese
 }
 
 @Suite struct FeedImageTests {
+    @Test func skipsTheBannersPostersAndIconsOfWeChatArticles() {
+        let html = """
+        <img data-src="https://static.leiphone.com/banner.jpg" data-ratio="0.14074" data-w="1080" src="https://static.leiphone.com/banner.jpg">
+        <img data-src="https://static.leiphone.com/poster.jpg" data-ratio="1.7777" data-w="1920">
+        <img data-src="https://static.leiphone.com/icon.jpg" data-ratio="1.0075" data-w="132">
+        <img data-src="https://static.leiphone.com/photo.png" data-ratio="0.5625" data-w="2160">
+        """
+        let article = URL(string: "https://www.leiphone.com/a.html")!
+        #expect(FeedImage.firstImage(inHTML: html, relativeTo: article)?.absoluteString == "https://static.leiphone.com/photo.png")
+    }
+
     private func firstItem(_ itemXML: String) throws -> NewsItem {
         let xml = """
         <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"
