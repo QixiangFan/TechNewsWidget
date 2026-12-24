@@ -92,6 +92,12 @@ private let feedSource = NewsSource(id: "test", name: "Test", category: .english
         #expect(items[0].detail == "▲0 · 💬0")
     }
 
+    @Test func dropsTextThatIsOnlyLinks() throws {
+        let json = #"{"hits": [{"objectID": "4", "title": "Two links", "story_text": "<a href=\"https:&#x2F;&#x2F;a.com\">https:&#x2F;&#x2F;a.com</a><p>https://b.com/x"}, {"objectID": "5", "title": "A note", "story_text": "See https://a.com"}]}"#
+        let items = try HackerNewsFetcher.parse(Data(json.utf8), source: NewsSource.named("hn")!)
+        #expect(items.map(\.summary) == [nil, "See https://a.com"])
+    }
+
     @Test func parsesGitHubTrendingPage() {
         let html = """
         <article class="Box-row">

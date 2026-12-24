@@ -34,8 +34,13 @@ enum HackerNewsFetcher {
                 sourceID: source.id,
                 date: hit.created_at_i.map(Date.init(timeIntervalSince1970:)),
                 detail: [domain, stats].compactMap { $0 }.joined(separator: " · "),
-                summary: hit.story_text
+                summary: hit.story_text.flatMap { isOnlyLinks($0) ? nil : $0 }
             )
         }
+    }
+
+    /// Some posts say nothing but where else to look.
+    private static func isOnlyLinks(_ html: String) -> Bool {
+        html.replacingOccurrences(of: "<p>", with: " ").plainText().split(separator: " ").allSatisfy { $0.contains("://") }
     }
 }
