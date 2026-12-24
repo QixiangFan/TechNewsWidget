@@ -14,6 +14,8 @@ public struct NewsItem: Codable, Hashable, Identifiable, Sendable {
     /// The article's lead image. Only this address is cached with the headline; the image itself
     /// is downloaded as a small thumbnail by `ThumbnailStore`.
     public let imageURL: URL?
+    /// Where readers discuss the story, when that isn't the story's own address (Hacker News only).
+    public let discussionURL: URL?
     /// The same story at other outlets, when this copy stands in for them in a list (see `TopStories.merged(_:)`).
     public internal(set) var otherReports: [Report]?
     /// The original title and summary when this copy shows their translations (see `translated(using:)`).
@@ -29,10 +31,13 @@ public struct NewsItem: Codable, Hashable, Identifiable, Sendable {
     public struct Report: Codable, Hashable, Sendable {
         public let sourceID: String
         public let url: URL
+        /// See `NewsItem.discussionURL`.
+        public var discussionURL: URL?
 
         private enum CodingKeys: String, CodingKey {
             case sourceID = "s"
             case url = "u"
+            case discussionURL = "c"
         }
     }
 
@@ -41,10 +46,15 @@ public struct NewsItem: Codable, Hashable, Identifiable, Sendable {
     /// The IDs of the story at every outlet. It counts as opened when one of them was.
     public var allIDs: [String] { [id] + (otherReports ?? []).map(\.url.absoluteString) }
 
+    /// Where readers discuss the story, here or at an outlet this copy stands in for.
+    public var discussion: URL? {
+        discussionURL ?? otherReports?.lazy.compactMap(\.discussionURL).first
+    }
+
     public var source: NewsSource? { NewsSource.named(sourceID) }
 
     public init(title: String, url: URL, sourceID: String, date: Date? = nil, detail: String? = nil,
-                summary: String? = nil, imageURL: URL? = nil) {
+                summary: String? = nil, imageURL: URL? = nil, discussionURL: URL? = nil) {
         let fullTitle = title.plainText()
         self.title = fullTitle.truncated(to: CacheLimits.maxTitleLength)
         self.url = url
@@ -53,10 +63,11 @@ public struct NewsItem: Codable, Hashable, Identifiable, Sendable {
         self.detail = detail?.cleanedText(maxLength: CacheLimits.maxDetailLength).nonEmpty
         self.summary = summary?.summaryText(maxLength: CacheLimits.maxSummaryLength, droppingTitle: fullTitle).nonEmpty
         self.imageURL = imageURL
+        self.discussionURL = discussionURL
     }
 
-    // Single-letter keys keep the cached JSON compact. Caches written before `summary` and
-    // `imageURL` existed still decode; those fields are simply nil. `original` is left out on purpose.
+    // Single-letter keys keep the cached JSON compact. Caches written before `summary`, `imageURL` and
+    // `discussionURL` existed still decode; those fields are simply nil. `original` is left out on purpose.
     private enum CodingKeys: String, CodingKey {
         case title = "t"
         case url = "u"
@@ -65,6 +76,7 @@ public struct NewsItem: Codable, Hashable, Identifiable, Sendable {
         case detail = "x"
         case summary = "m"
         case imageURL = "i"
+        case discussionURL = "c"
         case otherReports = "o"
     }
 }

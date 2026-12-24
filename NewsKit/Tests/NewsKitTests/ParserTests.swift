@@ -83,6 +83,8 @@ private let feedSource = NewsSource(id: "test", name: "Test", category: .english
         #expect(items[1].detail == "example.com · ▲5 · 💬0")
         #expect(items[1].summary == nil)
         #expect(items[1].date == nil)
+        // The first one's own link is the discussion already.
+        #expect(items.map(\.discussion?.absoluteString) == [nil, "https://news.ycombinator.com/item?id=2"])
     }
 
     @Test func linksPostsWithoutAWebAddressToDiscussion() throws {

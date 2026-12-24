@@ -5,7 +5,8 @@ import SwiftUI
 // What both looks build their stories from.
 
 /// Opens the article in the default browser and marks it read (see `ReadingHistory`). The context menu also marks it
-/// read or unread, and copies or shares the link. The label is told whether the pointer is over it.
+/// read or unread, and copies or shares the link. The label is told whether the pointer is over it. The number of
+/// comments in a `StoryByline` opens the discussion instead.
 struct StoryButton<Label: View>: View {
     let card: Card
     @ViewBuilder let label: (_ isHovered: Bool) -> Label
@@ -24,9 +25,62 @@ struct StoryButton<Label: View>: View {
         .buttonStyle(PressableStyle())
         .linkPointer()
         .readAccessibilityValue(card.isRead)
+        // On top of the card's button, because a button inside another one's label gets no clicks.
+        .overlayPreferenceValue(CommentsAnchor.self) { anchor in
+            if let anchor, let discussion = card.item.discussion {
+                GeometryReader { proxy in
+                    CommentsButton(item: card.item, discussion: discussion, frame: proxy[anchor])
+                }
+            }
+        }
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.25), value: isHovered)
         .contextMenu { StoryMenu(item: card.item) }
+    }
+}
+
+/// Where a `StoryByline` shows the number of comments.
+private struct CommentsAnchor: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// Makes the number of comments at `frame` a link of its own, underlined under the pointer.
+private struct CommentsButton: View {
+    let item: NewsItem
+    let discussion: URL
+    let frame: CGRect
+
+    @Environment(\.openURL) private var openURL
+    @State private var isHovered = false
+
+    var body: some View {
+        Button {
+            ReadingHistory.shared.markRead(item)
+            openURL(discussion)
+        } label: {
+            Color.clear
+                .overlay(alignment: .bottom) {
+                    Rectangle()
+                        .fill(.secondary)
+                        .frame(height: 1)
+                        .padding(.horizontal, 5)
+                        .padding(.bottom, 4)
+                        .opacity(isHovered ? 1 : 0)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .linkPointer()
+        .onHover { isHovered = $0 }
+        .help("Open Comments on Hacker News")
+        .accessibilityLabel(Text("Open Comments on Hacker News"))
+        // A little larger than the text, which is small.
+        .frame(width: frame.width + 10, height: frame.height + 10)
+        .position(x: frame.midX, y: frame.midY)
     }
 }
 
@@ -127,13 +181,26 @@ struct StoryByline: View {
         .foregroundStyle(.secondary)
     }
 
+    /// "mubi.com · ▲680 · " and "💬352", for a story whose comments are on another page than the story.
+    private var statsAndComments: (stats: String, comments: String)? {
+        guard card.item.discussionURL != nil, let detail = card.item.detail,
+              let start = detail.range(of: "💬", options: .backwards)?.lowerBound else { return nil }
+        return (String(detail[..<start]), String(detail[start...]))
+    }
+
     private func line(otherReports: LocalizedStringResource?) -> some View {
         HStack(spacing: size * 0.6) {
             if card.showsSource {
                 Text(SourceStyle.name(for: card.item.sourceID))
                     .fontWeight(.semibold)
             }
-            if let detail = card.item.detail {
+            if let (stats, comments) = statsAndComments {
+                HStack(spacing: 0) {
+                    Text(verbatim: stats)
+                    Text(verbatim: comments)
+                        .anchorPreference(key: CommentsAnchor.self, value: .bounds) { $0 }
+                }
+            } else if let detail = card.item.detail {
                 Text(detail)
             } else if let date = card.item.date {
                 Text(date, format: .relative(presentation: .named))
@@ -159,6 +226,12 @@ struct StoryMenu: View {
             Button("Open at \(SourceStyle.name(for: report.sourceID))", systemImage: "arrow.up.right.square") {
                 ReadingHistory.shared.markRead(item)
                 openURL(report.url)
+            }
+        }
+        if let discussion = item.discussion {
+            Button("Open Comments on Hacker News", systemImage: "bubble.left.and.bubble.right") {
+                ReadingHistory.shared.markRead(item)
+                openURL(discussion)
             }
         }
         if dimsReadStories {

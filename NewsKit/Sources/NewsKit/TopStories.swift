@@ -87,7 +87,8 @@ public enum TopStories {
                 && !sourceIDs.contains(other.item.sourceID) && story.tellsTheSame(as: other) {
                 standIns[other.item.id] = story.item.id
                 sourceIDs.insert(other.item.sourceID)
-                reports[story.item.id, default: []].append(.init(sourceID: other.item.sourceID, url: other.item.url))
+                reports[story.item.id, default: []].append(
+                    .init(sourceID: other.item.sourceID, url: other.item.url, discussionURL: other.item.discussionURL))
             }
         }
         let kept = lists.map { list in

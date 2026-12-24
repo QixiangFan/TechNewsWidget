@@ -897,6 +897,16 @@
         }
       }
     },
+    "Open Comments on Hacker News" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Hacker News 上查看评论"
+          }
+        }
+      }
+    },
     "Open in Browser" : {
       "localizations" : {
         "zh-Hans" : {

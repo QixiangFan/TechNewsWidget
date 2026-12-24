@@ -144,6 +144,19 @@ private let hn = [
         #expect(lists[1][0].allIDs == [techcrunch.id, verge.id])
     }
 
+    @Test func keepsTheDiscussionOfAMergedStory() throws {
+        let title = "Slate starts truck production in Indiana"
+        let discussion = URL(string: "https://news.ycombinator.com/item?id=1")!
+        let hn = NewsItem(title: title, url: URL(string: "https://slate.example/a")!, sourceID: "hn", discussionURL: discussion)
+        let merged = TopStories.merged([[hn], [story(title, "verge", image: true)]]).lists.flatMap { $0 }
+        #expect(merged.map(\.sourceID) == ["verge"])
+        #expect(merged[0].discussion == discussion)
+        // It survives the cache, the digest and translating.
+        let stored = try JSONDecoder().decode(NewsItem.self, from: JSONEncoder().encode(merged[0]))
+        #expect(stored.translated(using: [title: "译文"]).discussion == discussion)
+        #expect(try JSONDecoder().decode(NewsItem.self, from: JSONEncoder().encode(hn)).discussion == discussion)
+    }
+
     @Test(arguments: [
         ("Moonshot Kimi 3.2 Flash", "实测 Kimi 首款 Flash 模型，养一只鹈鹕的钱，现在可以开一家动物园了"),
         ("Claude 5.6 kills guaranteed JSON outputs and bills you when it fails", "Claude 5.6 深夜登场：能力越来越强，禁区越来越多"),
