@@ -64,6 +64,11 @@ public struct NewsService: Sendable {
 }
 
 extension URLSession {
+    /// Of the app or the widget; command-line tools have none.
+    private static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    }
+
     /// Session used for all fetching. It is ephemeral and has no URLCache, so raw
     /// feed / HTML responses are never written to disk; only the small `NewsCache` is.
     public static let newsKit: URLSession = {
@@ -74,7 +79,7 @@ extension URLSession {
         configuration.timeoutIntervalForRequest = 8
         configuration.timeoutIntervalForResource = 15
         configuration.httpAdditionalHeaders = [
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) TechNews/1.0",
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) TechNews/\(version)",
         ]
         return URLSession(configuration: configuration)
     }()

@@ -32,7 +32,7 @@ Once a day TechNews asks GitHub whether a new version is out, and shows "Version
 
 ### Uninstall
 
-Remove the widgets (right-click › **Remove Widget**), quit TechNews and drag it from Applications to the Trash. To delete its settings and cache too (a few MB, most of it the snapshots macOS keeps of the widgets):
+Remove the widgets (right-click › **Remove Widget**), quit TechNews and drag it from Applications to the Trash. To delete its settings, Read Later and the cache too (about 10 MB at most, plus the snapshots macOS keeps of the widgets):
 
 ```sh
 rm -rf ~/Library/Group\ Containers/75QZKUC6RZ.com.qixiangfan.TechNews \
@@ -41,7 +41,7 @@ rm -rf ~/Library/Group\ Containers/75QZKUC6RZ.com.qixiangfan.TechNews \
 
 ### Privacy
 
-TechNews has no account, no ads and no analytics. It connects to the news sources listed below, to the image hosts of their stories, and once a day to GitHub to look for a new version (which you can turn off). Translation runs on your Mac with Apple's Translation framework. The headlines, pictures and translations it keeps, and which stories you opened, stay on your Mac, take less than 1 MB and are deleted after 3 days. The app and the widget run in the macOS App Sandbox: they can use the network and their own files, and nothing else on your Mac.
+TechNews has no account, no ads and no analytics. It connects to the news sources listed below, to the image hosts of their stories, and once a day to GitHub to look for a new version (which you can turn off). Translation runs on your Mac with Apple's Translation framework. The headlines, pictures and translations it keeps, and which stories you opened, stay on your Mac, take about 10 MB at most and are deleted after 3 days. Stories you save to Read Later stay on your Mac too, until you remove them. The app and the widget run in the macOS App Sandbox: they can use the network and their own files, and nothing else on your Mac.
 
 ### Two looks
 
@@ -65,7 +65,9 @@ The ‹ and › buttons in the header turn to the previous and next page, wrappi
 
 ![The TechNews window](docs/images/window-en.jpg)
 
-The app shows the same news in either look: a lead story and every other story below it. The Daily Digest is here too, with the same five stories and the same count as its widget. ⌘0 opens the digest, ⌘1–⌘9 switch categories and your topics, and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a story to mark it read or unread, or to copy or share its link. A translated card shows the original title under the translation. Closing the window quits the app; the widgets keep updating on their own.
+The app shows the same news in either look: a lead story and every other story below it. The Daily Digest is here too, with the same five stories and the same count as its widget. ⌘0 opens the digest, ⌘L Read Later, ⌘1–⌘9 switch categories and your topics, and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a story to mark it read or unread, or to copy or share its link. A translated card shows the original title under the translation. On a Hacker News story, click the number of comments to open the discussion instead of the article; when another outlet's report stands in for it, the right-click menu has the discussion too. Closing the window quits the app; the widgets keep updating on their own.
+
+**Read Later** keeps stories past the 3 days after which everything else is deleted. Right-click a story and choose **Save for Later**; a bookmark marks it wherever it shows up, and it stays on the Read Later page until you remove it. Muted words don't hide saved stories, and clearing the cache leaves them alone. TechNews saves the title, link, summary and the address of the picture, not the article itself, for up to 500 stories.
 
 ### Settings
 
@@ -77,10 +79,10 @@ Open Settings with ⌘, or the gear button in the window.
   - **Translation** (on by default): when TechNews runs in Chinese, English stories show their titles and summaries in Chinese, in the widgets and in the window, where each card also shows the original title. When it runs in English, Chinese stories show in English. Translation runs on your Mac with Apple's Translation framework, using the Apple Intelligence models where they are available (macOS 26.4 or later), and nothing is sent anywhere. If the languages aren't on your Mac yet, a **Download…** button asks macOS for them. A few rules keep tech news readable: product names such as "Gemini 4 Argon" stay as they are instead of being translated word by word, so do companies whose names are ordinary words, such as Friend, Muse or Cognition (from a list in [`TranslationText.swift`](NewsKit/Sources/NewsKit/TranslationText.swift)), Hacker News labels such as "Show HN" stay in English, and AI stays "AI". Machine translation still gets names and nuance wrong now and then, which is why the window keeps the original title. Muted words match the original and the translation. Turning translation off deletes the stored translations.
   - **Order**: **Top Stories First** (default) puts the stories that several outlets report on the first page, in the widgets and the window; **By Source** takes one story from each source in turn. No AI is involved: two headlines count as the same story when they share uncommon words such as "World Labs" or "GPT-6.1", which also works between Chinese and English titles. Being near the top of its own feed and being recent count too. Morning roundups can back up other stories but are never moved up themselves. Hacker News and GitHub keep their own ranking.
   - **Reading**: **Dim stories you've read** (on by default) grays out the stories opened in the widgets or the window. Which stories you opened is kept on your Mac only, without their addresses, and deleted after 3 days; turning the setting off deletes it at once. The Daily Digest widget keeps counting its own five stories either way.
-  - **Widget Sources**: turn individual sources on or off for the widgets, for example to leave Hacker News and GitHub out of the "All" mix. The app window always shows every source. A widget whose category has every source turned off says so.
+  - **Widget Sources**: turn individual sources on or off for the widgets, for example to leave Hacker News and GitHub out of the "All" mix. The app window always shows every source. A widget whose category has every source turned off says so. Under each source it says when it was last updated, or since when it hasn't answered.
   - **Muted Words**: hide stories whose title or summary mentions a word, in the widgets and in the window. English words match whole words (and their plural), so "AI" hides "AI chips" and "苹果发布AI新功能" but not "said" or "OpenAI"; Chinese words match anywhere.
 - **Topics**: up to five of your own, each with a name and the words that belong to it, such as "Nintendo" with "Switch" and "任天堂". Suggestions such as Apple, Electric Cars or Chips come with words in both languages. A topic collects the stories from every source whose title mentions one of its words, matched like muted words. It becomes a tab in the window, and a widget shows it once you edit the widget and choose **Custom Topic** as its category.
-- **Storage**: how much space the widget cache takes (headlines, translations, pictures and the stories you read), and a button to clear it.
+- **Storage**: how much space the widget cache takes (headlines, translations, pictures and the stories you read), and a button to clear it. Read Later isn't part of it.
 
 The app and the widget share these settings and the widget's cache through an App Group, `<Team ID>.com.qixiangfan.TechNews` (see the `.entitlements` files). The code reads the group from its own entitlements, so building with a different team needs no code changes.
 
@@ -102,7 +104,7 @@ Sources are listed in [`NewsKit/Sources/NewsKit/NewsSource.swift`](NewsKit/Sourc
 
 ### Design
 
-- All sources are fetched concurrently with an 8 s timeout. If one source fails, its earlier headlines stay and the others are updated.
+- All sources are fetched concurrently with an 8 s timeout. If one source fails, its earlier headlines stay and the others are updated. It is asked again after 15 minutes, then after 30, 60 and so on up to the refresh interval, without downloading the others again.
 - **Reported twice, shown once.** When outlets run the same story, one card or row stands for all of them and says "also in The Verge". The one with a picture stays, and right-clicking its card in the window opens the others. Headlines have to share at least three uncommon words that make up half of the shorter one, within 48 hours, so some repeats still get through; hiding a different story would be worse.
 - **Downloaded once.** All widgets and the window share one copy of each source, so an "All" and an "AI" widget next to each other download every feed once, not twice. Categories are put together from that copy when they are shown.
 - A category's headlines are interleaved round-robin, so every source appears near the top.
@@ -139,10 +141,10 @@ swift test                             # offline parser, cache, thumbnail and tr
 
 ### Releasing a new version
 
-1. In Xcode, raise **Version** (`MARKETING_VERSION`) of both targets, TechNews and NewsWidget, for example to 1.1.
+1. In Xcode, raise **Version** (`MARKETING_VERSION`) of both targets, TechNews and NewsWidget, for example to 1.2.
 2. Run `scripts/package.sh`.
 3. Commit and push.
-4. On GitHub, open **Releases › Draft a new release**, create the tag `v1.1`, attach `build/TechNews.dmg` and publish. Keep the file name `TechNews.dmg`: the download link and `install.sh` look for it.
+4. On GitHub, open **Releases › Draft a new release**, create the tag `v1.2`, attach `build/TechNews.dmg` and publish. Keep the file name `TechNews.dmg`: the download link and `install.sh` look for it.
 
 Installed copies see the new version within a day. Sign every release with the same team: the App Group is named after the team, so a release signed by another team can't see the settings and the widgets' cache of the one before.
 
@@ -182,7 +184,7 @@ TechNews 每天向 GitHub 查询一次有没有新版本，有的话会在窗口
 
 ### 卸载
 
-先删掉小组件（右键点按 › 「移除小组件」），退出 TechNews，再把它从「应用程序」拖进废纸篓。如果想把设置和缓存也删掉（几 MB，大部分是 macOS 自己保存的小组件快照）：
+先删掉小组件（右键点按 › 「移除小组件」），退出 TechNews，再把它从「应用程序」拖进废纸篓。如果想把设置、稍后读和缓存也删掉（最多约 10 MB，另加 macOS 自己保存的小组件快照）：
 
 ```sh
 rm -rf ~/Library/Group\ Containers/75QZKUC6RZ.com.qixiangfan.TechNews \
@@ -191,7 +193,7 @@ rm -rf ~/Library/Group\ Containers/75QZKUC6RZ.com.qixiangfan.TechNews \
 
 ### 隐私
 
-TechNews 没有账号、没有广告，也不做任何统计。它只连接下面列出的新闻来源和这些资讯的图片地址，另外每天连接一次 GitHub 检查新版本（可以关闭）。翻译由苹果的 Translation 框架在本机完成。它保存的新闻、图片、译文和已读记录只留在你的 Mac 上，一共不到 1 MB，3 天后自动删除。App 和小组件都运行在 macOS 的 App 沙盒里，只能联网和读写自己的文件，碰不到 Mac 上的其他东西。
+TechNews 没有账号、没有广告，也不做任何统计。它只连接下面列出的新闻来源和这些资讯的图片地址，另外每天连接一次 GitHub 检查新版本（可以关闭）。翻译由苹果的 Translation 框架在本机完成。它保存的新闻、图片、译文和已读记录只留在你的 Mac 上，最多约 10 MB，3 天后自动删除。存到“稍后读”的新闻也只留在你的 Mac 上，直到你移除。App 和小组件都运行在 macOS 的 App 沙盒里，只能联网和读写自己的文件，碰不到 Mac 上的其他东西。
 
 ### 两种风格
 
@@ -215,7 +217,9 @@ TechNews 没有账号、没有广告，也不做任何统计。它只连接下�
 
 ![TechNews 窗口](docs/images/window-zh.jpg)
 
-App 用同样的风格显示这些资讯：一条头条，下面是其他资讯。“今日要点”也在这里，五条新闻和已读进度都与小组件一致。⌘0 打开今日要点，⌘1–⌘9 切换分类和自定义话题，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按资讯可以标记为已读或未读，也可以拷贝或分享链接。翻译过的资讯会在译文下方显示原标题。关闭窗口即退出 App，小组件会自己继续更新。
+App 用同样的风格显示这些资讯：一条头条，下面是其他资讯。“今日要点”也在这里，五条新闻和已读进度都与小组件一致。⌘0 打开今日要点，⌘L 打开稍后读，⌘1–⌘9 切换分类和自定义话题，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按资讯可以标记为已读或未读，也可以拷贝或分享链接。翻译过的资讯会在译文下方显示原标题。Hacker News 的资讯可以点评论数，直接打开讨论页；如果这条新闻显示的是另一家媒体的报道，右键菜单里也能打开讨论页。关闭窗口即退出 App，小组件会自己继续更新。
+
+**稍后读**用来留住想看的新闻，其他内容 3 天后都会删除，它不会。右键点按一条资讯，选择“存到稍后读”，之后它无论出现在哪里都带一个小书签，并一直留在“稍后读”页面，直到你移除。屏蔽词不会隐藏已收藏的新闻，清除缓存也不影响它们。TechNews 保存的是标题、链接、摘要和图片地址，不保存文章正文，最多 500 条。
 
 ### 设置
 
@@ -227,10 +231,10 @@ App 用同样的风格显示这些资讯：一条头条，下面是其他资讯�
   - **翻译**（默认开启）：TechNews 以中文运行时，英文资讯的标题和摘要会显示成中文，小组件和窗口都生效，窗口里的卡片还会在下方显示原标题；以英文运行时，中文资讯会显示成英文。翻译由苹果的 Translation 框架在本机完成，有 Apple Intelligence 时使用它的模型（需要 macOS 26.4 或更高版本），不会把内容发送到任何地方。如果本机还没有对应的语言，可以点“下载…”让 macOS 下载。另外有几条规则让科技新闻更好读：“Gemini 4 Argon”这类产品名保持原样，不会被逐词翻译；Friend、Muse、Cognition 这类本身是普通单词的公司名也保留英文（名单在 [`TranslationText.swift`](NewsKit/Sources/NewsKit/TranslationText.swift) 里）；“Show HN”这类 Hacker News 标签保留英文；AI 不会被译成“人工智能”。机器翻译仍会偶尔译错名称或语气，所以窗口里保留了原标题。屏蔽词同时匹配原文和译文。关闭翻译会删除已保存的译文。
   - **排序**：选“重要新闻优先”（默认）时，多家媒体都在报道的新闻会排到第一页，小组件和窗口都生效；选“按来源轮流”时，每个来源轮流取一条。这里不用 AI：两个标题共有“World Labs”“GPT-6.1”这类少见的词，就算作同一条新闻，中英文标题之间也能匹配上。在自己来源里排得越靠前、越新，也越靠前。“早报”一类的合集可以为别的新闻作证，但自己不会被提到前面。Hacker News 和 GitHub 保持它们自己的排名。
   - **阅读**：“变灰显示读过的新闻”（默认开启）会把在小组件或窗口里打开过的资讯显示成灰色。打开过哪些资讯只记在你的 Mac 上，不保存网址，3 天后自动删除；关闭这个设置会立刻删除。“今日要点”小组件不受影响，仍会记住当天五条里读过哪几条。
-  - **小组件新闻来源**：单独打开或关闭小组件里的每个来源，比如让“全部”分类里不出现 Hacker News 和 GitHub。App 窗口始终显示全部来源。如果某个小组件所选分类的来源全被关闭，小组件上会给出提示。
+  - **小组件新闻来源**：单独打开或关闭小组件里的每个来源，比如让“全部”分类里不出现 Hacker News 和 GitHub。App 窗口始终显示全部来源。如果某个小组件所选分类的来源全被关闭，小组件上会给出提示。每个来源下方会显示上次更新的时间；没有回应时，显示从什么时候开始的。
   - **屏蔽词**：标题或摘要里含有屏蔽词的资讯，在小组件和窗口里都不显示。英文按整个单词匹配（包括复数），所以屏蔽“AI”会隐藏“AI chips”和“苹果发布AI新功能”，但不会隐藏“said”或“OpenAI”；中文词在任何位置出现都算。
 - **话题**：最多五个，每个话题有自己的名称和一组词，比如“任天堂”配上“Switch”“Nintendo”。也可以从苹果、电动车、芯片等建议开始，这些建议自带中英文两种语言的词。话题会从所有来源里收集标题提到这些词的新闻，匹配方式和屏蔽词一样。每个话题在窗口里都有自己的标签页；要在小组件里显示，编辑小组件，把分类设为“自定义话题”即可。
-- **存储空间**：小组件缓存占用的空间（新闻列表、译文、图片和已读记录），以及清除缓存的按钮。
+- **存储空间**：小组件缓存占用的空间（新闻列表、译文、图片和已读记录），以及清除缓存的按钮。稍后读不算在内。
 
 App 和小组件通过 App Group（`<Team ID>.com.qixiangfan.TechNews`，见 `.entitlements` 文件）共享这些设置和小组件的缓存。代码从自身的 entitlements 里读取 App Group 名称，所以换成别的开发者团队编译时不用改代码。
 
@@ -252,7 +256,7 @@ AI 分类按标题里的词来挑，比如“AI”“大模型”“智能体”
 
 ### 设计
 
-- 所有来源并发请求，每个超时 8 秒；某个来源失败时，保留它上次的新闻，其他来源照常更新。
+- 所有来源并发请求，每个超时 8 秒；某个来源失败时，保留它上次的新闻，其他来源照常更新。失败的来源会在 15 分钟后重试，之后间隔 30、60 分钟逐渐拉长，最长不超过刷新间隔；重试时不会重新下载其他来源。
 - **重复的新闻只显示一次。** 几家媒体报道同一件事时，只留一条，并注明“另见 The Verge”。优先留下有配图的那条；在窗口里右键点按卡片，可以打开其他媒体的报道。两个标题要有至少三个相同的少见词、占较短标题的一半以上，并且发布时间相差不超过 48 小时，才算同一件事。所以偶尔还会看到重复的，但这好过把另一条新闻误藏起来。
 - **只下载一次。** 所有小组件和窗口共用每个来源的同一份新闻，所以同时放“全部”和“AI”两个小组件时，每个来源只下载一次。各个分类在显示时从这份新闻里组合出来。
 - 同一分类里的多个来源轮流穿插排序，保证每个来源都能出现在靠前的位置。
@@ -289,10 +293,10 @@ swift test                             # 离线的解析、缓存、缩略图和
 
 ### 发布新版本
 
-1. 在 Xcode 里把 TechNews 和 NewsWidget 两个 target 的「Version」（`MARKETING_VERSION`）都调高，比如改成 1.1。
+1. 在 Xcode 里把 TechNews 和 NewsWidget 两个 target 的「Version」（`MARKETING_VERSION`）都调高，比如改成 1.2。
 2. 运行 `scripts/package.sh`。
 3. commit 并推送。
-4. 在 GitHub 上打开「Releases › Draft a new release」，新建 tag `v1.1`，附上 `build/TechNews.dmg`，然后发布。文件名要保持 `TechNews.dmg`，下载链接和 `install.sh` 都按这个名字找。
+4. 在 GitHub 上打开「Releases › Draft a new release」，新建 tag `v1.2`，附上 `build/TechNews.dmg`，然后发布。文件名要保持 `TechNews.dmg`，下载链接和 `install.sh` 都按这个名字找。
 
 已经安装的 TechNews 会在一天之内看到新版本。每个版本都要用同一个团队签名：App Group 是按团队命名的，换了团队签名的新版本读不到旧版本的设置和小组件缓存。
 
