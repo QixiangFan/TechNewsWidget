@@ -1,22 +1,24 @@
 import NewsKit
 import SwiftUI
 
-/// What the window can show: today's digest, a category or one of the user's topics.
+/// What the window can show: today's digest, the stories saved for later, a category or one of the user's topics.
 enum WindowPage: Hashable, Identifiable {
     case digest
+    case saved
     case section(NewsSection)
 
     var id: String {
         switch self {
         case .digest: "digest"
+        case .saved: "saved"
         case let .section(section): section.id
         }
     }
 
-    /// Where the page's stories come from. The digest is picked from everything.
+    /// Where the page's stories come from. The digest is picked from everything, and stories are saved from anywhere.
     var section: NewsSection {
         switch self {
-        case .digest: .category(.all)
+        case .digest, .saved: .category(.all)
         case let .section(section): section
         }
     }
@@ -24,6 +26,7 @@ enum WindowPage: Hashable, Identifiable {
     var title: Text {
         switch self {
         case .digest: Text("Daily Digest")
+        case .saved: Text("Read Later")
         case let .section(section): section.title
         }
     }
@@ -31,7 +34,7 @@ enum WindowPage: Hashable, Identifiable {
     /// For the row of tabs, where every point counts.
     var shortTitle: Text {
         switch self {
-        case .digest: title
+        case .digest, .saved: title
         case let .section(section): section == .category(.github) ? section.shortTitle : section.title
         }
     }
@@ -39,6 +42,7 @@ enum WindowPage: Hashable, Identifiable {
     var symbolName: String {
         switch self {
         case .digest: "sun.max"
+        case .saved: "bookmark"
         case let .section(section): section.outlineSymbolName
         }
     }
@@ -46,13 +50,16 @@ enum WindowPage: Hashable, Identifiable {
     var tone: PhotoTone {
         switch self {
         case .digest: .morning
+        case .saved: .bookshelf
         case let .section(section): section.tone
         }
     }
 
-    /// ⌘0 for the digest, ⌘1–⌘9 for the others in the order they are listed.
-    static func shortcut(at index: Int) -> KeyboardShortcut? {
-        index < 10 ? KeyboardShortcut(KeyEquivalent(Character("\(index)")), modifiers: .command) : nil
+    /// ⌘0 for the digest, ⌘L for the saved stories and ⌘1–⌘9 for the others in the order `pages` lists them.
+    func shortcut(among pages: [WindowPage]) -> KeyboardShortcut? {
+        if self == .saved { return KeyboardShortcut("l", modifiers: .command) }
+        guard let index = pages.filter({ $0 != .saved }).firstIndex(of: self), index < 10 else { return nil }
+        return KeyboardShortcut(KeyEquivalent(Character("\(index)")), modifiers: .command)
     }
 }
 
@@ -63,6 +70,8 @@ struct Card: Identifiable {
     var rank: Int?
     var showsSource = true
     var isRead = false
+    /// Marked with a bookmark. Not on the page of saved stories, where all of them are.
+    var isSaved = false
 
     var id: String { item.id }
 }
@@ -79,7 +88,7 @@ struct WindowModel {
     let page: WindowPage
     @Binding var selection: String
     let content: Content
-    /// "2/5" next to the digest and the number of stories of each topic, by page.
+    /// "2/5" next to the digest and the number of saved stories and of each topic's, by page.
     let counts: [String: String]
     let news: NewsList?
 
@@ -95,6 +104,7 @@ struct WindowModel {
 enum PageMessage {
     case noNews
     case nothingOnTopic(NewsTopic)
+    case nothingSaved
     case allMuted
 }
 
@@ -119,6 +129,12 @@ struct PageMessageView: View {
                 Button("Edit Topics…") {
                     SettingsTab.open(.topics, with: openSettings)
                 }
+            }
+        case .nothingSaved:
+            ContentUnavailableView {
+                Label("Nothing saved yet", systemImage: "bookmark")
+            } description: {
+                Text("Right-click a story and choose Save for Later. It stays here until you remove it.")
             }
         case .allMuted:
             ContentUnavailableView {

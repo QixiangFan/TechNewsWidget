@@ -23,6 +23,12 @@ nonisolated enum AppGroup {
         .flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
         .map { $0.appendingPathComponent("Library/Caches/TechNews", isDirectory: true) }
         ?? NewsCache.defaultDirectory
+
+    /// `<group container>/Library/Application Support/TechNews`, for what must outlive the cache.
+    static let supportDirectory = identifier
+        .flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
+        .map { $0.appendingPathComponent("Library/Application Support/TechNews", isDirectory: true) }
+        ?? SavedStore.defaultDirectory
 }
 
 extension NewsCache {
@@ -44,6 +50,11 @@ extension ThumbnailStore {
 extension DigestStore {
     /// The Daily Digest widget's stories, next to the widget's headlines.
     nonisolated static let shared = DigestStore(directory: AppGroup.cacheDirectory)
+}
+
+extension SavedStore {
+    /// The stories saved to read later. Clearing the cache leaves them alone.
+    nonisolated static let shared = SavedStore(directory: AppGroup.supportDirectory)
 }
 
 extension ReadStore {

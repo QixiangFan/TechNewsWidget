@@ -857,6 +857,16 @@
         }
       }
     },
+    "Nothing saved yet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有收藏"
+          }
+        }
+      }
+    },
     "Once a day, TechNews asks GitHub for its latest release. Nothing about you is sent." : {
       "localizations" : {
         "zh-Hans" : {
@@ -998,6 +1008,26 @@
         }
       }
     },
+    "Read Later" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍后读"
+          }
+        }
+      }
+    },
+    "Read Later is full" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍后读已满"
+          }
+        }
+      }
+    },
     "Read stories" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1058,12 +1088,32 @@
         }
       }
     },
+    "Remove from Read Later" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从稍后读中移除"
+          }
+        }
+      }
+    },
     "Requires macOS 26.4 or later." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要 macOS 26.4 或更高版本。"
+          }
+        }
+      }
+    },
+    "Right-click a story and choose Save for Later. It stays here until you remove it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右键点按一条新闻，选择“存到稍后读”。它会一直保留，直到你移除。"
           }
         }
       }
@@ -1094,6 +1144,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "机器人"
+          }
+        }
+      }
+    },
+    "Save for Later" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存到稍后读"
           }
         }
       }
@@ -1308,12 +1368,12 @@
         }
       }
     },
-    "The widgets then download fresh headlines and pictures, translate them again and forget which stories you read." : {
+    "The widgets then download fresh headlines and pictures, translate them again and forget which stories you read. Read Later stays as it is." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "之后小组件会重新下载新闻和图片、重新翻译，并忘掉你读过哪些新闻。"
+            "value" : "之后小组件会重新下载新闻和图片、重新翻译，并忘掉你读过哪些新闻。“稍后读”不受影响。"
           }
         }
       }

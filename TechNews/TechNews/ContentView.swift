@@ -2,7 +2,7 @@ import AppKit
 import NewsKit
 import SwiftUI
 
-/// Main window: today's digest, a category or one of the user's topics, in the look chosen in Settings (`ColorWindow`
+/// Main window: today's digest, the stories saved for later, a category or one of the user's topics, in the look chosen in Settings (`ColorWindow`
 /// or `MosaicWindow`). Refresh also reloads the widgets.
 /// The most important stories come first unless Settings ask for one source after another.
 /// Stories that mention a muted word are left out. The window shares its news with the widgets
@@ -31,9 +31,10 @@ struct ContentView: View {
 
     private let library = NewsLibrary.shared
     private let history = ReadingHistory.shared
+    private let saved = SavedStories.shared
 
     private var pages: [WindowPage] {
-        [.digest] + NewsCategory.allCases.map { .section(.category($0)) }
+        [.digest, .saved] + NewsCategory.allCases.map { .section(.category($0)) }
             + NewsTopic.decode(storedTopics).map { .section(.topic($0)) }
     }
 
@@ -82,7 +83,7 @@ struct ContentView: View {
             reloadReadStories()
         }
         .task(id: TranslationJob(page: page, fetchedAt: results[page.section]?.fetchedAt,
-                                 digestIDs: page == .digest ? history.digestItems?.map(\.id) : nil, isOn: translatesStories)) {
+                                 pickedIDs: pickedItems(of: page)?.map(\.id), isOn: translatesStories)) {
             await translateStories(of: page)
         }
         .task {
@@ -121,20 +122,34 @@ struct ContentView: View {
         if let digest = history.digestItems, !digest.isEmpty {
             counts[WindowPage.digest.id] = "\(history.digestReadIDs.count)/\(digest.count)"
         }
+        if !saved.items.isEmpty {
+            counts[WindowPage.saved.id] = "\(saved.items.count)"
+        }
         return WindowModel(pages: pages, page: page, selection: $selectedID, content: content(of: page), counts: counts,
-                           news: results[page.section])
+                           news: page == .saved ? nil : results[page.section])
+    }
+
+    /// The stories of a page that isn't put together from the latest news; nil for the others.
+    private func pickedItems(of page: WindowPage) -> [NewsItem]? {
+        switch page {
+        case .digest: history.digestItems ?? []
+        case .saved: saved.items
+        case .section: nil
+        }
     }
 
     /// The page's stories in their order, before translating; nil while there is nothing to show yet.
     private func items(of page: WindowPage) -> [NewsItem]? {
+        if page == .saved { return saved.items }
         guard let news = results[page.section] else { return nil }
-        if page == .digest { return history.digestItems ?? [] }
+        if let picked = pickedItems(of: page) { return picked }
         return storyOrder.arrange(news.items, topStoryIDs: news.topStoryIDs)
     }
 
     private func content(of page: WindowPage) -> WindowModel.Content {
         guard let items = items(of: page), !(page == .digest && items.isEmpty && loadingSection != nil) else { return .loading }
         guard !items.isEmpty else {
+            if page == .saved { return .nothing(.nothingSaved) }
             if case let .section(.topic(topic)) = page, results[page.section]?.fetchedAt != nil {
                 return .nothing(.nothingOnTopic(topic))
             }
@@ -142,13 +157,15 @@ struct ContentView: View {
         }
         // Each story keeps its index in the downloaded list, so ranks count muted stories too.
         let indices = Dictionary((results[page.section]?.items ?? []).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let words = NewsSettings.lines(mutedWords)
+        // Saving a story says more than a muted word.
+        let words = page == .saved ? [] : NewsSettings.lines(mutedWords)
         let cards = items.enumerated().map { position, item in
             let index = indices[item.id] ?? position
             return Card(item: item.translated(using: translatesStories ? translations : [:]),
                         rank: page != .digest && page.section.showsRanks ? index + 1 : nil,
                         showsSource: page.section.mixesSources,
-                        isRead: page == .digest ? history.digestReadIDs.contains(item.id) : history.isRead(item))
+                        isRead: page == .digest ? history.digestReadIDs.contains(item.id) : history.isRead(item),
+                        isSaved: page != .saved && saved.contains(item))
         }
         .filter { !$0.item.mentions(anyOf: words) }
         return cards.isEmpty ? .nothing(.allMuted) : .stories(cards)
@@ -194,7 +211,7 @@ struct ContentView: View {
 
     /// Picks up the stories of the shown category that were opened, also in the widgets.
     private func reloadReadStories() {
-        history.reload(among: results[page.section]?.items ?? [])
+        history.reload(among: page == .saved ? saved.items : results[page.section]?.items ?? [])
         history.reloadDigest()
         countStories()
     }
@@ -242,7 +259,8 @@ struct ContentView: View {
 private struct TranslationJob: Equatable {
     let page: WindowPage
     let fetchedAt: Date?
-    let digestIDs: [String]?
+    /// Of the digest or the saved stories, which change without a download.
+    let pickedIDs: [String]?
     let isOn: Bool
 }
 

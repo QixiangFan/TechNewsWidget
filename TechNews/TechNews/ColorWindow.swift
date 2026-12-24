@@ -308,7 +308,7 @@ private struct PageTabs: View {
 
     private var tabs: some View {
         HStack(spacing: 4) {
-            ForEach(Array(model.pages.enumerated()), id: \.element.id) { index, page in
+            ForEach(model.pages) { page in
                 let isSelected = page == model.page
                 Button {
                     model.selection = page.id
@@ -323,7 +323,7 @@ private struct PageTabs: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .keyboardShortcut(WindowPage.shortcut(at: index))
+                .keyboardShortcut(page.shortcut(among: model.pages))
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .id(page.id)
             }

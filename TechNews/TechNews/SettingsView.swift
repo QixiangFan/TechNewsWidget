@@ -644,7 +644,7 @@ private struct StorageSettings: View {
                         .disabled(usage.totalBytes == 0)
                 } label: {
                     Text("Clear the widget cache")
-                    Text("The widgets then download fresh headlines and pictures, translate them again and forget which stories you read.")
+                    Text("The widgets then download fresh headlines and pictures, translate them again and forget which stories you read. Read Later stays as it is.")
                 }
                 if clearFailed {
                     Text("Some files couldn't be deleted. Try again in a moment.")

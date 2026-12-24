@@ -225,8 +225,8 @@ private struct Sidebar: View {
                            isSelected: page == model.page) {
                     model.selection = page.id
                 }
-                .keyboardShortcut(WindowPage.shortcut(at: index))
-                .padding(.bottom, page == .digest ? 12 : 0)
+                .keyboardShortcut(page.shortcut(among: model.pages))
+                .padding(.bottom, page == .saved ? 12 : 0)
             }
             if !model.pages.contains(where: \.isTopic) {
                 SidebarRow(title: Text("New Topic"), symbolName: "plus", count: nil, isSelected: false) {

@@ -37,6 +37,8 @@ extension PhotoTone {
 
     /// The Daily Digest without a photo: the sky before sunrise.
     static let morning = PhotoTone(hue: 0.63, saturation: 0.55)
+    /// For the stories saved to read later.
+    static let bookshelf = PhotoTone(hue: 0.09, saturation: 0.45)
 }
 
 extension NewsSection {

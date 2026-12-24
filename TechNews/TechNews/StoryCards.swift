@@ -5,7 +5,7 @@ import SwiftUI
 // What both looks build their stories from.
 
 /// Opens the article in the default browser and marks it read (see `ReadingHistory`). The context menu also marks it
-/// read or unread, and copies or shares the link. The label is told whether the pointer is over it. The number of
+/// read or unread, saves it for later, and copies or shares the link. The label is told whether the pointer is over it. The number of
 /// comments in a `StoryByline` opens the discussion instead.
 struct StoryButton<Label: View>: View {
     let card: Card
@@ -208,6 +208,11 @@ struct StoryByline: View {
             if let otherReports {
                 Text(otherReports)
             }
+            if card.isSaved {
+                Image(systemName: "bookmark.fill")
+                    .font(.system(size: size * 0.85))
+                    .accessibilityLabel(Text("Read Later"))
+            }
         }
     }
 }
@@ -232,6 +237,18 @@ struct StoryMenu: View {
             Button("Open Comments on Hacker News", systemImage: "bubble.left.and.bubble.right") {
                 ReadingHistory.shared.markRead(item)
                 openURL(discussion)
+            }
+        }
+        if SavedStories.shared.contains(item) {
+            Button("Remove from Read Later", systemImage: "bookmark.slash") {
+                SavedStories.shared.remove(item)
+            }
+        } else if SavedStories.shared.isFull {
+            Button("Read Later is full", systemImage: "bookmark") {}
+                .disabled(true)
+        } else {
+            Button("Save for Later", systemImage: "bookmark") {
+                SavedStories.shared.add(item)
             }
         }
         if dimsReadStories {

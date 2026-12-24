@@ -32,6 +32,8 @@ public enum CacheLimits {
     /// Hard cap for the record of opened stories (see `ReadStore`), about 400 of them; the stories opened
     /// longest ago are dropped first.
     public static let maxReadBytes = 16 * 1024
+    /// How many stories can be saved to read later (see `SavedStore`), less than 0.5 MB. They never expire.
+    public static let maxSavedStories = 500
 }
 
 /// The latest stories of one source.
