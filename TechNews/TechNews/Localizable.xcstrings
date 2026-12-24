@@ -1248,12 +1248,12 @@
         }
       }
     },
-    "The widgets keep the latest headlines, their translations and small pictures so they can show news right away. The cache stays under about 400 KB and deletes anything older than 3 days by itself." : {
+    "The widgets keep the latest headlines, their translations and small pictures so they can show news right away. The cache stays under about 10 MB and deletes anything older than 3 days by itself." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "小组件会保存最新的新闻、译文和小尺寸图片，以便立即显示。缓存始终不超过约 400 KB，超过 3 天的内容会自动删除。"
+            "value" : "小组件会保存最新的新闻、译文和小尺寸图片，以便立即显示。缓存始终不超过约 10 MB，超过 3 天的内容会自动删除。"
           }
         }
       }

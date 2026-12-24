@@ -1,7 +1,7 @@
 import Foundation
 
 /// All size limits for the on-disk cache and for downloads, in one place.
-/// With these values the headline files total about 100 KB and the thumbnails at most 300 KB.
+/// With these values the headline files total about 100 KB and the thumbnails at most 10 MB.
 public enum CacheLimits {
     /// The largest feed or picture read from the network (the biggest feed is about 0.6 MB), so a source that
     /// sends something huge can't fill the widget's memory.
@@ -21,8 +21,11 @@ public enum CacheLimits {
     public static let thumbnailMaxPixelSize = 320
     /// The lead story of the large widgets is shown about 330 points wide, so it gets a sharper copy (typically about 30 KB).
     public static let leadThumbnailMaxPixelSize = 640
-    /// Hard cap for all thumbnails together; the oldest are deleted first.
-    public static let maxThumbnailBytes = 300 * 1024
+    /// The extra-large widget shows its lead story up to 430 points wide (typically about 70 KB).
+    public static let extraLargeLeadThumbnailMaxPixelSize = 960
+    /// Hard cap for all thumbnails together; the oldest are deleted first. A page of the large widgets takes about
+    /// 100 KB, so this keeps every page of several categories and turning back never downloads a picture again.
+    public static let maxThumbnailBytes = 10 * 1024 * 1024
     /// Hard cap for the translations file of one language (see `TranslationStore`), typically 10–40 KB;
     /// the translations used least recently are dropped first.
     public static let maxTranslationBytes = 64 * 1024

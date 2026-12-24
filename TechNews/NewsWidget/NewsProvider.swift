@@ -70,7 +70,8 @@ struct NewsProvider: AppIntentTimelineProvider {
                                   family: context.family, date: Date())
             if style == .rich {
                 entry.thumbnails = thumbnailStore.cachedThumbnails(
-                    for: entry.items, leadItemIDs: Self.leadItemIDs(of: entry, family: context.family))
+                    for: entry.items, leadItemIDs: Self.leadItemIDs(of: entry, family: context.family),
+                    leadMaxPixelSize: Self.leadMaxPixelSize(family: context.family))
             }
             return entry
         }
@@ -220,7 +221,8 @@ struct NewsProvider: AppIntentTimelineProvider {
     /// The pictures of the rich style, downloading the ones not on disk yet.
     private func loadThumbnails(for entry: NewsEntry, family: WidgetFamily) async -> [String: Data] {
         guard entry.style == .rich else { return [:] }
-        return await thumbnailStore.thumbnails(for: entry.items, leadItemIDs: Self.leadItemIDs(of: entry, family: family))
+        return await thumbnailStore.thumbnails(for: entry.items, leadItemIDs: Self.leadItemIDs(of: entry, family: family),
+                                               leadMaxPixelSize: Self.leadMaxPixelSize(family: family))
     }
 
     // MARK: Translation
@@ -251,6 +253,10 @@ struct NewsProvider: AppIntentTimelineProvider {
     private static func leadItemIDs(of entry: NewsEntry, family: WidgetFamily) -> Set<String> {
         guard family != .systemSmall, let lead = entry.items.first else { return [] }
         return [lead.id]
+    }
+
+    private static func leadMaxPixelSize(family: WidgetFamily) -> Int {
+        family == .systemExtraLarge ? CacheLimits.extraLargeLeadThumbnailMaxPixelSize : CacheLimits.leadThumbnailMaxPixelSize
     }
 }
 

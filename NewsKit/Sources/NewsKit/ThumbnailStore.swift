@@ -16,28 +16,32 @@ public struct ThumbnailDownload: Sendable {
 ///
 /// A widget cannot load images while it is on screen, so the timeline provider downloads them
 /// up front. Each image is shrunk to at most `CacheLimits.thumbnailMaxPixelSize` pixels (lead
-/// stories to `leadThumbnailMaxPixelSize`), and the folder is capped at
+/// stories to a larger size), and the folder is capped at
 /// `CacheLimits.maxThumbnailBytes` by deleting the oldest files first.
 public struct ThumbnailStore: Sendable {
     private let directory: URL
     private let session: URLSession
+    private let maxBytes: Int
 
-    public init(directory: URL? = nil, session: URLSession = .newsKit) {
+    public init(directory: URL? = nil, session: URLSession = .newsKit, maxBytes: Int = CacheLimits.maxThumbnailBytes) {
         self.directory = directory ?? NewsCache.defaultDirectory.appendingPathComponent("thumbs", isDirectory: true)
         self.session = session
+        self.maxBytes = maxBytes
     }
 
     /// Thumbnails for `items`, keyed by `NewsItem.id`, downloading the missing ones concurrently.
-    /// Items in `leadItemIDs` get the sharper lead size. Whatever is not ready within `timeout`
+    /// Items in `leadItemIDs` get a sharper copy of `leadMaxPixelSize`. Whatever is not ready within `timeout`
     /// seconds is left out; those stories show their outlet's monogram instead.
     public func thumbnails(for items: [NewsItem], leadItemIDs: Set<String> = [],
+                           leadMaxPixelSize: Int = CacheLimits.leadThumbnailMaxPixelSize,
                            timeout: TimeInterval = 5) async -> [String: Data] {
-        var result = cachedThumbnails(for: items, leadItemIDs: leadItemIDs)
+        var result = cachedThumbnails(for: items, leadItemIDs: leadItemIDs, leadMaxPixelSize: leadMaxPixelSize)
         // Several items can share one image, e.g. a site's default picture.
         var itemsByRequest: [Request: [NewsItem]] = [:]
         for item in items where result[item.id] == nil {
             if let imageURL = item.imageURL {
-                itemsByRequest[Request(item: item, imageURL: imageURL, leadItemIDs: leadItemIDs), default: []].append(item)
+                let maxPixelSize = leadItemIDs.contains(item.id) ? leadMaxPixelSize : CacheLimits.thumbnailMaxPixelSize
+                itemsByRequest[Request(imageURL: imageURL, maxPixelSize: maxPixelSize), default: []].append(item)
             }
         }
         guard !itemsByRequest.isEmpty else { return result }
@@ -68,12 +72,13 @@ public struct ThumbnailStore: Sendable {
     }
 
     /// Thumbnails already on disk, keyed by `NewsItem.id`. Never uses the network.
-    public func cachedThumbnails(for items: [NewsItem], leadItemIDs: Set<String> = []) -> [String: Data] {
+    public func cachedThumbnails(for items: [NewsItem], leadItemIDs: Set<String> = [],
+                                 leadMaxPixelSize: Int = CacheLimits.leadThumbnailMaxPixelSize) -> [String: Data] {
         var result: [String: Data] = [:]
         for item in items {
             guard let imageURL = item.imageURL else { continue }
-            let request = Request(item: item, imageURL: imageURL, leadItemIDs: leadItemIDs)
-            if let data = try? Data(contentsOf: fileURL(for: imageURL, maxPixelSize: request.maxPixelSize)) {
+            let maxPixelSize = leadItemIDs.contains(item.id) ? leadMaxPixelSize : CacheLimits.thumbnailMaxPixelSize
+            if let data = try? Data(contentsOf: fileURL(for: imageURL, maxPixelSize: maxPixelSize)) {
                 result[item.id] = data
             }
         }
@@ -106,13 +111,6 @@ public struct ThumbnailStore: Sendable {
     private struct Request: Hashable, Sendable {
         let imageURL: URL
         let maxPixelSize: Int
-
-        init(item: NewsItem, imageURL: URL, leadItemIDs: Set<String>) {
-            self.imageURL = imageURL
-            maxPixelSize = leadItemIDs.contains(item.id)
-                ? CacheLimits.leadThumbnailMaxPixelSize
-                : CacheLimits.thumbnailMaxPixelSize
-        }
     }
 
     /// Deletes thumbnails older than `CacheLimits.maxAge`. Returns how many were removed.
@@ -218,14 +216,14 @@ public struct ThumbnailStore: Sendable {
         return directory.appendingPathComponent("\(name)\(size).jpg")
     }
 
-    /// Writes a thumbnail, then deletes the oldest ones until the folder fits `CacheLimits.maxThumbnailBytes`.
+    /// Writes a thumbnail, then deletes the oldest ones until the folder fits `maxBytes`.
     func save(_ thumbnail: Data, for imageURL: URL, maxPixelSize: Int = CacheLimits.thumbnailMaxPixelSize) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? thumbnail.write(to: fileURL(for: imageURL, maxPixelSize: maxPixelSize), options: .atomic)
 
         let oldestFirst = files().sorted { $0.created < $1.created }
         var total = oldestFirst.reduce(0) { $0 + $1.size }
-        for file in oldestFirst where total > CacheLimits.maxThumbnailBytes {
+        for file in oldestFirst where total > maxBytes {
             if (try? FileManager.default.removeItem(at: file.url)) != nil {
                 total -= file.size
             }

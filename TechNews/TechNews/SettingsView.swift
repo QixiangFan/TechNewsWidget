@@ -591,7 +591,7 @@ private struct StorageSettings: View {
             } header: {
                 Text("Widget Cache")
             } footer: {
-                Text("The widgets keep the latest headlines, their translations and small pictures so they can show news right away. The cache stays under about 400 KB and deletes anything older than 3 days by itself.")
+                Text("The widgets keep the latest headlines, their translations and small pictures so they can show news right away. The cache stays under about 10 MB and deletes anything older than 3 days by itself.")
                     .settingsFooter()
             }
             Section {
