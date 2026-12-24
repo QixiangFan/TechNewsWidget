@@ -41,11 +41,17 @@ public struct SourceNews: Codable, Sendable {
     /// When `items` were downloaded; nil when the source never answered.
     public var fetchedAt: Date?
     public var items: [NewsItem]
+    /// How many times in a row the source didn't answer; nil when it did. Files from before this existed still decode.
+    public var failures: Int?
+    /// When the first of those failures happened.
+    public var failingSince: Date?
 
-    public init(checkedAt: Date, fetchedAt: Date?, items: [NewsItem]) {
+    public init(checkedAt: Date, fetchedAt: Date?, items: [NewsItem], failures: Int? = nil, failingSince: Date? = nil) {
         self.checkedAt = checkedAt
         self.fetchedAt = fetchedAt
         self.items = items
+        self.failures = failures
+        self.failingSince = failingSince
     }
 }
 
@@ -57,7 +63,7 @@ public struct CacheUsage: Equatable, Sendable {
     public var translationBytes = 0
     /// The record of opened stories (see `ReadStore`).
     public var readBytes = 0
-    /// When the newest headlines were saved; nil when there are none.
+    /// When the newest headlines were downloaded; nil when there are none.
     public var lastSaved: Date?
 
     public var totalBytes: Int { headlineBytes + thumbnailBytes + translationBytes + readBytes }
@@ -137,7 +143,7 @@ public struct NewsCache: Sendable {
     /// the translations (see `TranslationStore`) and of the record of opened stories (see `ReadStore`).
     public func usage() -> CacheUsage {
         var usage = CacheUsage()
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
         guard let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: Array(keys)) else {
             return usage
         }
@@ -148,8 +154,9 @@ public struct NewsCache: Sendable {
                 usage.thumbnailCount += 1
             } else if url.lastPathComponent.hasPrefix(Self.filePrefix), url.pathExtension == "json" {
                 usage.headlineBytes += values.fileSize ?? 0
-                if let saved = values.contentModificationDate, saved > usage.lastSaved ?? .distantPast {
-                    usage.lastSaved = saved
+                // Not when the file changed: a source that didn't answer is noted in it too.
+                if let fetchedAt = read(url)?.fetchedAt, fetchedAt > usage.lastSaved ?? .distantPast {
+                    usage.lastSaved = fetchedAt
                 }
             } else if url.lastPathComponent.hasPrefix(TranslationStore.filePrefix), url.pathExtension == "json" {
                 usage.translationBytes += values.fileSize ?? 0

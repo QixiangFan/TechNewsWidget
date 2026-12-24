@@ -92,8 +92,8 @@ struct NewsProvider: AppIntentTimelineProvider {
 
         var nextRefresh = downloadFailed
             ? now.addingTimeInterval(Self.retryInterval)
-            : max((library.oldestCheck(of: settings.sources(for: section), now: now) ?? now)
-                      .addingTimeInterval(settings.refreshInterval.seconds),
+            : max(library.nextCheck(of: settings.sources(for: section), every: settings.refreshInterval.seconds, now: now)
+                      ?? now.addingTimeInterval(settings.refreshInterval.seconds),
                   now.addingTimeInterval(Self.minimumFetchInterval))
         if translationsLeft {
             nextRefresh = min(nextRefresh, now.addingTimeInterval(Self.translationRetryInterval))

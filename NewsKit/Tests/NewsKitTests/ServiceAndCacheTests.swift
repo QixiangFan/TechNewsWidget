@@ -36,7 +36,10 @@ private final class StubFeeds: URLProtocol {
         "a.example": (200, 0.15), "b.example": (200, 0.05), "c.example": (200, 0.1), "broken.example": (500, 0),
         // Its first story links to a local file.
         "local.example": (200, 0), "shared.example": (200, 0.1),
+        "retried.example": (500, 0), "healthy.example": (200, 0), "twice.example": (500, 0.1),
     ]
+    /// Hosts that fail before any server answers, instead of `cannotFindHost`.
+    static let failures: [String: URLError.Code] = ["offline.example": .notConnectedToInternet, "slow.example": .timedOut]
     static let requests = RequestCounter()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -45,7 +48,8 @@ private final class StubFeeds: URLProtocol {
 
     override func startLoading() {
         guard let url = request.url, let host = url.host, let feed = Self.feeds[host] else {
-            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            let code = request.url?.host.flatMap { Self.failures[$0] } ?? .cannotFindHost
+            client?.urlProtocol(self, didFailWithError: URLError(code))
             return
         }
         Self.requests.add(host)
@@ -70,11 +74,13 @@ private func temporaryDirectory() -> URL {
 }
 
 @Suite struct FetchTests {
-    private let cache = NewsCache(directory: temporaryDirectory())
+    private let directory = temporaryDirectory()
+    private let cache: NewsCache
     private let library: NewsLibrary
     private let start = Date(timeIntervalSince1970: 1_790_000_000)
 
     init() {
+        cache = NewsCache(directory: directory)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubFeeds.self]
         library = NewsLibrary(cache: cache, service: NewsService(session: URLSession(configuration: configuration)))
@@ -109,7 +115,7 @@ private func temporaryDirectory() -> URL {
         // Once "a" and "b" are due, "c" comes along and all are in step.
         let later = start.addingTimeInterval(3600)
         #expect(await library.refresh(sources(["a", "b", "c"]), every: 3600, now: later) == .downloaded)
-        #expect(library.oldestCheck(of: sources(["a", "b", "c"]), now: later) == later)
+        #expect(library.nextCheck(of: sources(["a", "b", "c"]), every: 3600, now: later) == later.addingTimeInterval(3600))
     }
 
     @Test func sharesDownloadsThatRunAtTheSameTime() async {
@@ -127,14 +133,69 @@ private func temporaryDirectory() -> URL {
         let list = library.list(from: sources(["broken"]), now: later)
         #expect(list.items.map(\.title) == ["old"])
         #expect(list.failedSourceIDs == ["broken"])
-        // It isn't asked again before the others are.
-        #expect(!library.isDue(sources(["broken"]), every: 3600, now: later.addingTimeInterval(60)))
         #expect(library.list(from: sources(["broken"]), now: start.addingTimeInterval(CacheLimits.maxAge)).items.isEmpty)
     }
 
-    @Test func staysDueWhenEverythingFails() async {
-        #expect(await library.refresh(sources(["broken"]), every: 3600, now: start) == .failed)
-        #expect(library.isDue(sources(["broken"]), every: 3600, now: start))
+    @Test func staysDueWhenNothingCanBeReached() async {
+        for id in ["offline", "slow"] {
+            #expect(await library.refresh(sources([id]), every: 3600, now: start) == .failed)
+            #expect(library.isDue(sources([id]), every: 3600, now: start))
+        }
+    }
+
+    @Test func retriesAFailingSourceSoonerButLessAndLessOften() async {
+        let interval: TimeInterval = 2 * 3600
+        let sources = sources(["healthy", "retried"])
+        #expect(await library.refresh(sources, every: interval, now: start) == .downloaded)
+        StubFeeds.requests.reset("healthy.example")
+        StubFeeds.requests.reset("retried.example")
+        var now = start
+        for (attempt, minutes) in [15.0, 30, 60].enumerated() {
+            #expect(cache.load("retried", now: now)?.failures == attempt + 1)
+            let next = now.addingTimeInterval(minutes * 60)
+            #expect(library.nextCheck(of: sources, every: interval, now: now) == next)
+            #expect(!library.isDue(sources, every: interval, now: next.addingTimeInterval(-120)))
+            now = next
+            #expect(await library.refresh(sources, every: interval, now: now) == .nothingNew)
+        }
+        // Asked at 0, 15, 45 and 105 minutes; the healthy source wasn't dragged along.
+        #expect(StubFeeds.requests.count("retried.example") == 3)
+        #expect(StubFeeds.requests.count("healthy.example") == 0)
+        #expect(cache.load("retried", now: now)?.failingSince == start)
+        #expect(cache.load("healthy", now: now)?.fetchedAt == start)
+        // Never longer than the refresh interval.
+        #expect(library.nextCheck(of: self.sources(["retried"]), every: 1800, now: now) == now.addingTimeInterval(1800))
+    }
+
+    @Test func forgetsFailuresOnceASourceAnswers() async throws {
+        try cache.save(SourceNews(checkedAt: start, fetchedAt: nil, items: [], failures: 3, failingSince: start), for: "healthy")
+        let later = start.addingTimeInterval(3600)
+        #expect(await library.refresh(sources(["healthy"]), every: 7200, now: later) == .downloaded)
+        let news = cache.load("healthy", now: later)
+        #expect(news?.failures == nil && news?.failingSince == nil)
+        #expect(library.nextCheck(of: sources(["healthy"]), every: 7200, now: later) == later.addingTimeInterval(7200))
+    }
+
+    @Test func doesntBlameTheSourcesWhileOffline() async throws {
+        try cache.save(SourceNews(checkedAt: start, fetchedAt: start, items: [], failures: 1, failingSince: start), for: "offline")
+        let later = start.addingTimeInterval(3600)
+        #expect(await library.refresh(sources(["offline"]), every: 3600, now: later) == .failed)
+        #expect(cache.load("offline", now: later)?.failures == 1)
+    }
+
+    @Test func countsAFailureOnceForSeveralCallers() async {
+        async let first = library.refresh(sources(["twice"]), every: 3600, now: start)
+        async let second = library.refresh(sources(["twice"]), every: 3600, now: start)
+        _ = await [first, second]
+        #expect(cache.load("twice", now: start)?.failures == 1)
+    }
+
+    @Test func readsFilesFromBeforeFailuresWereCounted() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let json = #"{"checkedAt":1790000000,"fetchedAt":1790000000,"items":[]}"#
+        try Data(json.utf8).write(to: directory.appendingPathComponent("source-a.json"))
+        #expect(cache.load("a", now: start)?.checkedAt == start)
+        #expect(cache.load("a", now: start)?.failures == nil)
     }
 
     @Test func downloadsAgainWhenAsked() async {

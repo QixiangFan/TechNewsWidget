@@ -299,11 +299,43 @@ private struct MonogramTile: View {
     }
 }
 
+/// When a source was last downloaded, or since when it hasn't answered.
+private struct SourceStatus: View {
+    let news: SourceNews?
+
+    var body: some View {
+        if let failingSince = news?.failingSince {
+            Label("No answer since \(Self.time(failingSince))", systemImage: "exclamationmark.triangle.fill")
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(.orange)
+        } else if let fetchedAt = news?.fetchedAt {
+            Text("Updated \(Self.time(fetchedAt))")
+        } else {
+            Text("Not checked yet")
+        }
+    }
+
+    /// "12:42 PM", or "yesterday at 7:50 PM" for another day.
+    private static func time(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) {
+            return date.formatted(date: .omitted, time: .shortened)
+        }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        formatter.formattingContext = .middleOfSentence
+        return formatter.string(from: date)
+    }
+}
+
 private struct ContentSettings: View {
     @AppStorage(NewsSettings.Key.hiddenSources, store: AppGroup.defaults) private var hiddenSources = ""
     @AppStorage(NewsSettings.Key.mutedWords, store: AppGroup.defaults) private var mutedWords = ""
     @AppStorage(NewsSettings.Key.storyOrder, store: AppGroup.defaults) private var storyOrder = StoryOrder.standard
     @AppStorage(NewsSettings.Key.dimsReadStories, store: AppGroup.defaults) private var dimsReadStories = true
+    /// The cached news of each source, for `SourceStatus`.
+    @State private var news = Self.cachedNews()
 
     var body: some View {
         Form {
@@ -340,6 +372,7 @@ private struct ContentSettings: View {
                     Toggle(isOn: isShown(source)) {
                         Label {
                             Text(source.name)
+                            SourceStatus(news: news[source.id])
                         } icon: {
                             MonogramTile(sourceID: source.id)
                         }
@@ -348,7 +381,7 @@ private struct ContentSettings: View {
             } header: {
                 Text("Widget Sources")
             } footer: {
-                Text("Widgets show headlines from the sources that are on. The TechNews window always shows every source.")
+                Text("Widgets show headlines from the sources that are on. The TechNews window always shows every source. A source that doesn't answer is asked again after 15 minutes, then less and less often.")
                     .settingsFooter()
             }
             Section {
@@ -371,6 +404,17 @@ private struct ContentSettings: View {
             }
             WidgetReloader.reloadSoon()
         }
+        .task {
+            // The widgets download in their own process.
+            while !Task.isCancelled {
+                news = Self.cachedNews()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+
+    private static func cachedNews() -> [String: SourceNews] {
+        NewsSource.all.reduce(into: [:]) { $0[$1.id] = NewsCache.shared.load($1.id) }
     }
 
     private func isShown(_ source: NewsSource) -> Binding<Bool> {
