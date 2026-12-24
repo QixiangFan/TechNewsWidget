@@ -187,6 +187,16 @@
         }
       }
     },
+    "Applies to the TechNews window and the widgets." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同时适用于 TechNews 窗口和小组件。"
+          }
+        }
+      }
+    },
     "Applies to the widgets and the TechNews window. To save energy, macOS may update widgets a little later." : {
       "localizations" : {
         "zh-Hans" : {
@@ -317,6 +327,16 @@
         }
       }
     },
+    "Color" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取色"
+          }
+        }
+      }
+    },
     "Content" : {
       "localizations" : {
         "zh-Hans" : {
@@ -373,6 +393,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法连接 GitHub，请稍后再试。"
+          }
+        }
+      }
+    },
+    "Daily Digest" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日要点"
           }
         }
       }
@@ -647,6 +677,16 @@
         }
       }
     },
+    "Look" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "风格"
+          }
+        }
+      }
+    },
     "Look for a new version" : {
       "localizations" : {
         "zh-Hans" : {
@@ -693,6 +733,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标记为未读"
+          }
+        }
+      }
+    },
+    "Mosaic" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "满版"
           }
         }
       }
@@ -873,6 +923,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图片"
+          }
+        }
+      }
+    },
+    "Pictures from edge to edge, with a sidebar." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片铺满到边，左侧有边栏。"
           }
         }
       }
@@ -1128,12 +1188,12 @@
         }
       }
     },
-    "Tech Headlines" : {
+    "Takes its color from the lead story's photo." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "科技资讯"
+            "value" : "背景颜色取自头条的照片。"
           }
         }
       }

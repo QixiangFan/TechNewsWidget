@@ -50,6 +50,15 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
+                LookPicker()
+                    .padding(.vertical, 4)
+            } header: {
+                Text("Look")
+            } footer: {
+                Text("Applies to the TechNews window and the widgets.")
+                    .settingsFooter()
+            }
+            Section {
                 LoginItemToggle()
                 Picker("Appearance", selection: $appearance) {
                     ForEach(AppearanceOption.allCases) { option in
@@ -276,6 +285,20 @@ extension StoryOrder {
 
 // MARK: - Content
 
+/// The outlet's monogram, in place of its logo.
+private struct MonogramTile: View {
+    let sourceID: String
+
+    var body: some View {
+        Text(SourceStyle.monogram(for: sourceID))
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .frame(width: 22, height: 22)
+            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.primary.opacity(0.07)))
+            .accessibilityHidden(true)
+    }
+}
+
 private struct ContentSettings: View {
     @AppStorage(NewsSettings.Key.hiddenSources, store: AppGroup.defaults) private var hiddenSources = ""
     @AppStorage(NewsSettings.Key.mutedWords, store: AppGroup.defaults) private var mutedWords = ""
@@ -318,8 +341,7 @@ private struct ContentSettings: View {
                         Label {
                             Text(source.name)
                         } icon: {
-                            MonogramTile(sourceID: source.id, cornerRadius: 5)
-                                .frame(width: 20, height: 20)
+                            MonogramTile(sourceID: source.id)
                         }
                     }
                 }

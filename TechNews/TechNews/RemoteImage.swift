@@ -21,6 +21,7 @@ final class ImageLoader {
         return cache
     }()
     private var inFlight: [URL: Task<Picture?, Never>] = [:]
+    private var tones: [URL: PhotoTone] = [:]
 
     func cachedImage(for url: URL) -> NSImage? {
         cache.object(forKey: url as NSURL)
@@ -44,6 +45,19 @@ final class ImageLoader {
             cache.setObject(image, forKey: url as NSURL, cost: picture.decodedBytes)
         }
         return image
+    }
+
+    func cachedTone(for url: URL) -> PhotoTone? {
+        tones[url]
+    }
+
+    /// The color of the picture at `url`, downloading it if need be.
+    func tone(for url: URL) async -> PhotoTone? {
+        if let tone = tones[url] { return tone }
+        guard let bitmap = await image(for: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let tone = PhotoTone(of: bitmap)
+        tones[url] = tone
+        return tone
     }
 
     /// A downloaded picture: the file as it came, which decodes when drawn, or a copy shrunk to `maxPixelSize`.
@@ -104,6 +118,8 @@ struct RemoteImage<Placeholder: View>: View {
                     Image(nsImage: image)
                         .resizable()
                         .scaledToFill()
+                        // Cuts off the thin white border some outlets' pictures come with.
+                        .scaleEffect(1.04)
                         .transition(.opacity)
                 }
             }

@@ -43,28 +43,35 @@ rm -rf ~/Library/Group\ Containers/75QZKUC6RZ.com.qixiangfan.TechNews \
 
 TechNews has no account, no ads and no analytics. It connects to the news sources listed below, to the image hosts of their stories, and once a day to GitHub to look for a new version (which you can turn off). Translation runs on your Mac with Apple's Translation framework. The headlines, pictures and translations it keeps, and which stories you opened, stay on your Mac, take less than 1 MB and are deleted after 3 days. The app and the widget run in the macOS App Sandbox: they can use the network and their own files, and nothing else on your Mac.
 
+### Two looks
+
+The window and the widgets come in two looks. Pick one under **Settings › General**, and both change at once.
+
+- **Color** (default): the lead story's photo fades into a deep field of its own color, so every day looks different, and titles sit on that field instead of on the photo.
+- **Mosaic**: pictures run to every edge with thin gaps between them, titles sit on panels next to the pictures, and the window gets a sidebar with all your categories and topics.
+
 ### Widget
 
 The widget comes in all four desktop sizes. Edit a widget to choose its category and its style:
 
-- **Headlines & Images** (default): pictures, summaries and a lead story. The small size shows one story over its photo, the medium size two stories, the large size a lead story and three more, and the extra-large size a lead story and four more. Summaries appear wherever there is room for them.
+- **Headlines & Images** (default): pictures, summaries and a lead story. The small size shows one story, the medium size two, the large size a lead story and three more (two in the Mosaic look), and the extra-large size a lead story and four more. Summaries appear wherever there is room for them.
 - **Headlines Only**: as many titles as fit (3, 6, 8 or 16 per page).
 
-The ‹ and › buttons in the header turn to the previous and next page, wrapping around at either end, and clicking a story opens it in your browser. Stories you've opened turn gray, in the widgets and in the window, so the new ones stand out. Stories without a picture show the outlet's monogram, the Hacker News category shows each story's rank, and GitHub stories show the owner's avatar. When macOS draws widgets in its monochrome or tinted style (for example while another app is in front), titles move off the photos so they stay legible.
+The ‹ and › buttons in the header turn to the previous and next page, wrapping around at either end, and clicking a story opens it in your browser. Stories you've opened turn gray, in the widgets and in the window, so the new ones stand out. Stories without a picture are set as text, the Hacker News category shows each story's rank, and GitHub stories show the owner's avatar. When macOS draws widgets in its monochrome or tinted style (for example while another app is in front), photos stand apart from the titles so everything stays legible.
 
 **Daily Digest** is a second widget, for when you'd rather be done than keep scrolling. Every morning after 5 it picks the five most important stories, and they stay the same all day. Each one you open counts, here, in another widget or in the window, and after the fifth it says "All done for today". The small size goes through the stories one at a time; the medium size lists the titles and the large size adds pictures. Stories that several outlets report come first, then one from each source in turn, starting with another source every day. Morning roundups, GitHub repositories and stories older than 36 hours are left out. No AI is involved.
 
 ### App
 
-![The TechNews window: a lead story over a grid of cards](docs/images/window-en.jpg)
+![The TechNews window](docs/images/window-en.jpg)
 
-The app lays out the same news as a magazine front page: a lead story across the top and a grid of cards below. ⌘1–⌘9 switch categories and your topics and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a card to mark it read or unread, or to copy or share its link. A translated card shows the original title under the translation. Closing the window quits the app; the widgets keep updating on their own.
+The app shows the same news in either look: a lead story and every other story below it. The Daily Digest is here too, with the same five stories and the same count as its widget. ⌘0 opens the digest, ⌘1–⌘9 switch categories and your topics, and ⌘R refreshes the window and makes the widgets download fresh headlines too. Right-click a story to mark it read or unread, or to copy or share its link. A translated card shows the original title under the translation. Closing the window quits the app; the widgets keep updating on their own.
 
 ### Settings
 
-Open Settings with ⌘, or the gear button in the toolbar.
+Open Settings with ⌘, or the gear button in the window.
 
-- **General**: open TechNews at login; light, dark or system appearance; how often news is refreshed (every 30 minutes to 8 hours, 2 hours by default), which applies to the widgets and the open window; when the widgets last updated, with an **Update Now** button.
+- **General**: the look, Color or Mosaic; open TechNews at login; light, dark or system appearance; how often news is refreshed (every 30 minutes to 8 hours, 2 hours by default), which applies to the widgets and the open window; when the widgets last updated, with an **Update Now** button.
   - **About**: the version, the daily check for a new version (on by default) with a **Check Now** button, and a link to this page.
 - **Content**
   - **Translation** (on by default): when TechNews runs in Chinese, English stories show their titles and summaries in Chinese, in the widgets and in the window, where each card also shows the original title. When it runs in English, Chinese stories show in English. Translation runs on your Mac with Apple's Translation framework, using the Apple Intelligence models where they are available (macOS 26.4 or later), and nothing is sent anywhere. If the languages aren't on your Mac yet, a **Download…** button asks macOS for them. A few rules keep tech news readable: product names such as "Gemini 4 Argon" stay as they are instead of being translated word by word, so do companies whose names are ordinary words, such as Friend, Muse or Cognition (from a list in [`TranslationText.swift`](NewsKit/Sources/NewsKit/TranslationText.swift)), Hacker News labels such as "Show HN" stay in English, and AI stays "AI". Machine translation still gets names and nuance wrong now and then, which is why the window keeps the original title. Muted words match the original and the translation. Turning translation off deletes the stored translations.
@@ -186,28 +193,35 @@ rm -rf ~/Library/Group\ Containers/75QZKUC6RZ.com.qixiangfan.TechNews \
 
 TechNews 没有账号、没有广告，也不做任何统计。它只连接下面列出的新闻来源和这些资讯的图片地址，另外每天连接一次 GitHub 检查新版本（可以关闭）。翻译由苹果的 Translation 框架在本机完成。它保存的新闻、图片、译文和已读记录只留在你的 Mac 上，一共不到 1 MB，3 天后自动删除。App 和小组件都运行在 macOS 的 App 沙盒里，只能联网和读写自己的文件，碰不到 Mac 上的其他东西。
 
+### 两种风格
+
+窗口和小组件有两种风格，在「设置 › 通用」里选，选完两边一起变。
+
+- **取色**（默认）：头条的照片渐渐融进从它自己身上取的深色里，所以每天的颜色都不一样；标题放在这片颜色上，不压照片。
+- **满版**：照片铺满到边，中间只留细缝；标题放在照片旁边的色块上；窗口左侧有边栏，列出所有分类和话题。
+
 ### 小组件
 
 支持桌面上的全部四种尺寸。编辑小组件时可以选择分类和样式：
 
-- **图文**（默认）：图片、摘要和头条。小号显示一条资讯，标题叠在照片上；中号显示两条；大号显示一条头条和另外三条；超大显示一条头条和另外四条。空间允许时，资讯下方会显示摘要。
+- **图文**（默认）：图片、摘要和头条。小号显示一条资讯；中号显示两条；大号显示一条头条和另外三条（满版是两条）；超大显示一条头条和另外四条。空间允许时，资讯下方会显示摘要。
 - **仅标题**：放下尽可能多的标题（每页 3、6、8 或 16 条）。
 
-点标题栏里的 ‹ 和 › 前后翻页，翻到头会接着从另一端开始；点资讯会在浏览器中打开。打开过的资讯会变灰，小组件和窗口都一样，新的资讯就更显眼。没有配图的资讯显示媒体的字标，Hacker News 分类显示每条的排名，GitHub 的资讯显示作者头像。macOS 用单色或着色样式显示小组件时（例如正在使用别的 App），标题会移到照片外面，保证看得清。
+点标题栏里的 ‹ 和 › 前后翻页，翻到头会接着从另一端开始；点资讯会在浏览器中打开。打开过的资讯会变灰，小组件和窗口都一样，新的资讯就更显眼。没有配图的资讯只排文字，Hacker News 分类显示每条的排名，GitHub 的资讯显示作者头像。macOS 用单色或着色样式显示小组件时（例如正在使用别的 App），照片会和标题分开，保证看得清。
 
 **今日要点**是另一个小组件，适合想看完就收工的人。每天早上 5 点后，它会选出最重要的五条新闻，之后一整天不变。不管是在这里、在别的小组件还是在窗口里打开，都算读过；五条都打开后，会显示“今天看完了”。小号一次显示一条，看完一条换下一条；中号列出标题；大号还带图片。多家媒体都在报道的新闻排在前面，剩下的名额由各个来源轮流填补，每天从不同的来源开始。早报合集、GitHub 项目和超过 36 小时的新闻不会入选。这里不用 AI。
 
 ### 主 App
 
-![TechNews 窗口：顶部是头条，下面是卡片网格](docs/images/window-zh.jpg)
+![TechNews 窗口](docs/images/window-zh.jpg)
 
-App 把同样的资讯排成杂志首页：顶部是一条头条大图，下面是卡片网格。⌘1–⌘9 切换分类和自定义话题，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按卡片可以标记为已读或未读，也可以拷贝或分享链接。翻译过的卡片会在译文下方显示原标题。关闭窗口即退出 App，小组件会自己继续更新。
+App 用同样的风格显示这些资讯：一条头条，下面是其他资讯。“今日要点”也在这里，五条新闻和已读进度都与小组件一致。⌘0 打开今日要点，⌘1–⌘9 切换分类和自定义话题，⌘R 刷新窗口，同时让小组件重新下载资讯。右键点按资讯可以标记为已读或未读，也可以拷贝或分享链接。翻译过的资讯会在译文下方显示原标题。关闭窗口即退出 App，小组件会自己继续更新。
 
 ### 设置
 
-按 ⌘, 或点工具栏里的齿轮按钮打开设置。
+按 ⌘, 或点窗口里的齿轮按钮打开设置。
 
-- **通用**：登录时打开 TechNews；外观（跟随系统、浅色、深色）；刷新间隔（30 分钟到 8 小时，默认 2 小时），同时适用于小组件和打开着的窗口；小组件上次更新的时间，以及“立即更新”按钮。
+- **通用**：风格（取色或满版）；登录时打开 TechNews；外观（跟随系统、浅色、深色）；刷新间隔（30 分钟到 8 小时，默认 2 小时），同时适用于小组件和打开着的窗口；小组件上次更新的时间，以及“立即更新”按钮。
   - **关于**：版本号；每天检查一次新版本（默认开启），以及“立即检查”按钮；本页面的链接。
 - **内容**
   - **翻译**（默认开启）：TechNews 以中文运行时，英文资讯的标题和摘要会显示成中文，小组件和窗口都生效，窗口里的卡片还会在下方显示原标题；以英文运行时，中文资讯会显示成英文。翻译由苹果的 Translation 框架在本机完成，有 Apple Intelligence 时使用它的模型（需要 macOS 26.4 或更高版本），不会把内容发送到任何地方。如果本机还没有对应的语言，可以点“下载…”让 macOS 下载。另外有几条规则让科技新闻更好读：“Gemini 4 Argon”这类产品名保持原样，不会被逐词翻译；Friend、Muse、Cognition 这类本身是普通单词的公司名也保留英文（名单在 [`TranslationText.swift`](NewsKit/Sources/NewsKit/TranslationText.swift) 里）；“Show HN”这类 Hacker News 标签保留英文；AI 不会被译成“人工智能”。机器翻译仍会偶尔译错名称或语气，所以窗口里保留了原标题。屏蔽词同时匹配原文和译文。关闭翻译会删除已保存的译文。

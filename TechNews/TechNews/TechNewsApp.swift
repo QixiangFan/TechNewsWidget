@@ -8,7 +8,7 @@ struct TechNewsApp: App {
         WindowGroup {
             ContentView()
         }
-        // The masthead names the window, so the title bar only keeps the toolbar.
+        // The pages' names are at the top of the window, so the title bar only keeps the buttons.
         .windowToolbarStyle(.unified(showsTitle: false))
         .defaultSize(width: 1120, height: 800)
         .commands {

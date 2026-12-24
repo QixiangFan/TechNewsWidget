@@ -33,63 +33,125 @@ struct WidgetContext {
 }
 
 extension NewsEntry {
-    /// The photo that fills the small widget: only in full color, and only for a real news photo.
-    func heroPhoto(in context: WidgetContext) -> NSImage? {
-        guard style == .rich, context.isSmall, context.isFullColor,
-              let item = items.first, item.artwork == .photo,
-              let data = thumbnails[item.id] else {
-            return nil
-        }
-        return NSImage(data: data)
-    }
-
     /// Changes when new headlines arrive, which replaces the whole page strip.
     var contentID: String {
         "\(section.id)-\(fetchedAt?.timeIntervalSince1970 ?? 0)"
     }
+}
 
-    /// Changes whenever a different page is shown, which drives the page animation.
-    var pageID: String {
-        "\(contentID)-\(position)"
+/// The news widget: its header, and the stories of the current page in the chosen style and look.
+struct WidgetContent: View {
+    let entry: NewsEntry
+    let context: WidgetContext
+
+    var body: some View {
+        WidgetFrame(entry: entry, context: context, position: entry.position) {
+            if WidgetLayout(entry: entry, context: context).showsHeaderInFooter {
+                if entry.pageCount > 1 {
+                    PageButtons(section: entry.section)
+                }
+            } else {
+                WidgetHeader(entry: entry, context: context)
+            }
+        } page: {
+            switch (entry.style, entry.look) {
+            case (.headlines, _): HeadlineList(entry: entry, context: context)
+            case (.rich, .color): ColorPage(stories: entry.stories, entry: entry, context: context)
+            case (.rich, .mosaic): MosaicPage(stories: entry.stories, entry: entry, context: context)
+            }
+        }
     }
 }
 
-/// Header plus the stories of the current page, laid out for the style and size.
-struct WidgetContent: View {
-    /// The widget draws its own margins (see `contentMarginsDisabled()` in `NewsWidget`): 14 pt, within
-    /// the 11–16 pt range of Apple's guidelines, is what lets the medium size fit two stories with summaries.
+/// Where the header goes, and what lies under it.
+struct WidgetLayout {
+    /// The widget draws its own margins (see `contentMarginsDisabled()` in `NewsWidget`), within the 11–16 pt range
+    /// of Apple's guidelines.
     static let margin: CGFloat = 14
 
     let entry: NewsEntry
     let context: WidgetContext
 
+    /// The mosaic's panels run to the edges; every other page keeps to the margins.
+    var fillsWidget: Bool { entry.look == .mosaic && entry.style == .rich && !entry.items.isEmpty }
+    /// The small mosaic has room for the page buttons only, at the end of its last line.
+    var showsHeaderInFooter: Bool { fillsWidget && context.isSmall }
+}
+
+/// A header over a page. Both widgets are built with it.
+struct WidgetFrame<Header: View, Page: View>: View {
+    let entry: NewsEntry
+    let context: WidgetContext
+    /// See `PageStrip`.
+    let position: Int
+    @ViewBuilder let header: Header
+    @ViewBuilder let page: Page
+
     var body: some View {
-        let onPhoto = entry.heroPhoto(in: context) != nil
-        VStack(alignment: .leading, spacing: context.isSmall ? 8 : 10) {
-            WidgetHeader(entry: entry, context: context, onPhoto: onPhoto)
-            if entry.items.isEmpty {
-                EmptyStateView(isSmall: context.isSmall, reason: entry.emptyReason)
-                Spacer(minLength: 0)
-            } else {
-                PageStrip(position: entry.position) {
-                    page
-                }
-                .id(entry.contentID)
-                .transition(.push(from: .trailing))
-                .invalidatableContent()
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(Self.margin)
-        .animation(.smooth(duration: 0.55), value: entry.pageID)
-        .redacted(reason: entry.isPlaceholder ? .placeholder : [])
+        content
+            .animation(.smooth(duration: 0.55), value: "\(entry.contentID)-\(position)")
+            .redacted(reason: entry.isPlaceholder ? .placeholder : [])
     }
 
     @ViewBuilder
-    private var page: some View {
-        switch entry.style {
-        case .rich: RichLayout(entry: entry, context: context)
-        case .headlines: CompactLayout(entry: entry, context: context)
+    private var content: some View {
+        let layout = WidgetLayout(entry: entry, context: context)
+        if layout.fillsWidget {
+            ZStack(alignment: layout.showsHeaderInFooter ? .bottomTrailing : context.family == .systemMedium ? .topTrailing : .topLeading) {
+                strip
+                header
+                    .padding(.horizontal, WidgetLayout.margin)
+                    .padding(.vertical, layout.showsHeaderInFooter ? 12 : 13)
+                    .frame(maxWidth: headerWidth)
+                    // The medium size's header is on a light panel, the others on a dark one.
+                    .onDarkSurface(context.isFullColor && context.family != .systemMedium)
+            }
+        } else if entry.look == .mosaic {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding(.horizontal, WidgetLayout.margin)
+                    .padding(.top, 11)
+                    .padding(.bottom, 7)
+                    .onDarkSurface(context.isFullColor)
+                    .background { if context.isFullColor { MosaicFill(surface: .block) } }
+                stories
+                    .padding(.horizontal, WidgetLayout.margin)
+                    .padding(.top, 10)
+                    .padding(.bottom, 12)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                header
+                stories
+            }
+            .padding(WidgetLayout.margin)
+            .onDarkSurface(context.isFullColor)
+        }
+    }
+
+    @ViewBuilder
+    private var stories: some View {
+        if entry.items.isEmpty {
+            EmptyStateView(isSmall: context.isSmall, reason: entry.emptyReason)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            strip
+        }
+    }
+
+    private var strip: some View {
+        PageStrip(position: position) { page }
+            .id(entry.contentID)
+            .transition(.push(from: .trailing))
+            .invalidatableContent()
+    }
+
+    private var headerWidth: CGFloat? {
+        switch context.family {
+        case .systemSmall: nil
+        case .systemMedium: 344 - MosaicMetrics.leadWidth
+        case .systemExtraLarge: (704 - MosaicMetrics.gap) / 2
+        default: .infinity
         }
     }
 }
@@ -130,36 +192,50 @@ struct PageStrip<Page: View>: View {
 struct WidgetHeader: View {
     let entry: NewsEntry
     let context: WidgetContext
-    /// White text for the small widget's photo background.
-    var onPhoto = false
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: entry.section.symbolName)
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(onPhoto ? .white : entry.section.accentColor)
+            Image(systemName: entry.section.outlineSymbolName)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
                 .widgetAccentable()
             (context.isSmall ? entry.section.shortTitle : entry.section.title)
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 11, weight: .semibold))
                 .lineLimit(1)
-            if !context.isSmall, let fetchedAt = entry.fetchedAt {
-                Text(fetchedAt, format: .dateTime.hour().minute())
-                    .font(.system(size: 10, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.tertiary)
-                    .accessibilityLabel(Text("Updated \(fetchedAt.formatted(date: .omitted, time: .shortened))"))
-            }
+                .layoutPriority(1)
             // The stack's spacing already leaves 10 pt around the spacer; an extra minimum would
             // cut "Hacker News" short next to the page buttons in the small widget.
-            Spacer(minLength: 0)
-            if entry.pageCount > 1 {
-                if !context.isSmall {
-                    PageIndicator(page: entry.page, count: entry.pageCount)
+            if !context.isSmall {
+                ViewThatFits(in: .horizontal) {
+                    status(showsTime: true, showsPages: true)
+                    status(showsTime: false, showsPages: true)
+                    status(showsTime: false, showsPages: false)
                 }
-                PageButtons(section: entry.section, onPhoto: onPhoto)
+            } else {
+                Spacer(minLength: 0)
+            }
+            if entry.pageCount > 1 {
+                PageButtons(section: entry.section)
             }
         }
-        .foregroundStyle(onPhoto ? .white : .primary)
-        .shadow(color: onPhoto ? .black.opacity(0.35) : .clear, radius: 3, y: 1)
+        .frame(height: 20)
+    }
+
+    private func status(showsTime: Bool, showsPages: Bool) -> some View {
+        HStack(spacing: 5) {
+            if showsTime, let fetchedAt = entry.fetchedAt {
+                Text(fetchedAt, format: .dateTime.hour().minute())
+                    .font(.system(size: 10).monospacedDigit())
+                    .fixedSize()
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("Updated \(fetchedAt.formatted(date: .omitted, time: .shortened))"))
+            }
+            Spacer(minLength: 0)
+            if showsPages, entry.pageCount > 1 {
+                PageIndicator(page: entry.page, count: entry.pageCount)
+                    .fixedSize()
+            }
+        }
     }
 }
 
@@ -174,7 +250,7 @@ struct PageIndicator: View {
                 HStack(spacing: 3) {
                     ForEach(0..<count, id: \.self) { index in
                         Capsule()
-                            .fill(index == page ? AnyShapeStyle(.secondary) : AnyShapeStyle(.quaternary))
+                            .fill(index == page ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary.opacity(0.2)))
                             .frame(width: index == page ? 10 : 4, height: 4)
                     }
                 }
@@ -185,7 +261,7 @@ struct PageIndicator: View {
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText(value: Double(page)))
                     Capsule()
-                        .fill(.quaternary)
+                        .fill(.primary.opacity(0.2))
                         .frame(width: 28, height: 3)
                         .overlay(alignment: .leading) {
                             Capsule()
@@ -203,14 +279,13 @@ struct PageIndicator: View {
 /// Previous and next page in one capsule, like the back and forward buttons of a Mac toolbar.
 struct PageButtons: View {
     let section: NewsSection
-    var onPhoto = false
 
     var body: some View {
         HStack(spacing: 0) {
             button(PreviousPageIntent(section: section), symbol: "chevron.backward", label: "Previous Page")
             button(NextPageIntent(section: section), symbol: "chevron.forward", label: "Next Page")
         }
-        .background(Capsule().fill(onPhoto ? AnyShapeStyle(.black.opacity(0.32)) : AnyShapeStyle(.quaternary)))
+        .background(Capsule().fill(.primary).opacity(0.13))
     }
 
     private func button(_ intent: some AppIntent, symbol: String, label: LocalizedStringResource) -> some View {
@@ -227,38 +302,21 @@ struct PageButtons: View {
 
 // MARK: - Background and empty state
 
-/// The widget's background: a sheet of paper washed with the category's color, or, for the
-/// small widget's lead story, the photo itself under a darkening gradient.
+/// The widget's background: a color field with the lead story's photo, or what shows between the mosaic's panels.
 struct WidgetBackdrop: View {
-    @Environment(\.colorScheme) private var colorScheme
     let entry: NewsEntry
     let context: WidgetContext
-    /// The section's color unless given.
-    var accentColor: Color?
+    /// The section's unless given.
+    var fallbackTone: PhotoTone?
+    var largePhotoHeight = ColorBackdrop.newsPhotoHeight
 
     var body: some View {
-        if let photo = entry.heroPhoto(in: context) {
-            let isRead = entry.items.first.map { entry.readIDs.contains($0.id) } == true
-            FilledImage(image: photo)
-                .saturation(isRead ? ReadStyle.photoSaturation : 1)
-                .overlay(.black.opacity(isRead ? ReadStyle.photoDimming : 0))
-                .overlay {
-                    LinearGradient(stops: [
-                        .init(color: .black.opacity(0.5), location: 0),
-                        .init(color: .black.opacity(0), location: 0.32),
-                        .init(color: .black.opacity(0.05), location: 0.42),
-                        .init(color: .black.opacity(0.82), location: 1),
-                    ], startPoint: .top, endPoint: .bottom)
-                }
-        } else {
-            ZStack {
-                // Near-white or deep gray: softer than pure white or black.
-                colorScheme == .dark
-                    ? Color(red: 0.110, green: 0.110, blue: 0.122)
-                    : Color(red: 0.992, green: 0.992, blue: 0.996)
-                LinearGradient(colors: [(accentColor ?? entry.section.accentColor).opacity(colorScheme == .dark ? 0.2 : 0.13), .clear],
-                               startPoint: .topLeading, endPoint: UnitPoint(x: 0.7, y: 0.8))
-            }
+        switch entry.look {
+        case .color:
+            ColorBackdrop(entry: entry, context: context, fallbackTone: fallbackTone ?? entry.section.tone,
+                          largePhotoHeight: largePhotoHeight)
+        case .mosaic:
+            MosaicFill(surface: WidgetLayout(entry: entry, context: context).fillsWidget ? .gap : .tile)
         }
     }
 }

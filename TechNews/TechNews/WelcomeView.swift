@@ -12,6 +12,7 @@ struct WelcomeView: View {
     @AppStorage(NewsSettings.Key.translatesStories, store: AppGroup.defaults) private var translatesStories = true
     /// Nil while it is being checked.
     @State private var translation: TranslationAvailability?
+    @AppStorage(NewsSettings.Key.look, store: AppGroup.defaults) private var look = Look.standard
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -27,9 +28,18 @@ struct WelcomeView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            DesktopIllustration()
-                .frame(height: 150)
-                .accessibilityHidden(true)
+            VStack(spacing: 10) {
+                DesktopIllustration(look: look)
+                    .frame(height: 150)
+                    .accessibilityHidden(true)
+                Picker("Look", selection: $look) {
+                    ForEach(Look.allCases) { look in
+                        Text(look.title).tag(look)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+            }
             VStack(alignment: .leading, spacing: 12) {
                 WelcomeStep(number: 1, title: "Right-click the desktop",
                             detail: "Choose Edit Widgets… from the menu.")
@@ -54,6 +64,7 @@ struct WelcomeView: View {
         }
         .padding(26)
         .frame(width: 500)
+        .onChange(of: look) { WidgetReloader.reloadSoon() }
         .task {
             translation = await TranslationAvailability.check()
         }
@@ -136,6 +147,8 @@ private struct TranslationNote: View {
 
 /// A desktop with TechNews widgets in three sizes, and the desktop's menu with Edit Widgets… chosen.
 private struct DesktopIllustration: View {
+    let look: Look
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         shape
@@ -151,12 +164,12 @@ private struct DesktopIllustration: View {
             .overlay(alignment: .topLeading) {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 10) {
-                        MiniWidget(kind: .small)
+                        MiniWidget(kind: .small, look: look)
                             .frame(width: 52, height: 52)
-                        MiniWidget(kind: .medium)
+                        MiniWidget(kind: .medium, look: look)
                             .frame(width: 114, height: 52)
                     }
-                    MiniWidget(kind: .large)
+                    MiniWidget(kind: .large, look: look)
                         .frame(width: 114, height: 114)
                 }
                 .padding(.top, 22)
@@ -171,83 +184,104 @@ private struct DesktopIllustration: View {
     }
 }
 
-/// A widget drawn as shapes: a header, pictures in the outlets' colors and lines of text.
+/// A widget drawn as shapes, in either look.
 private struct MiniWidget: View {
     enum Kind {
         case small, medium, large
     }
 
     let kind: Kind
-    @Environment(\.colorScheme) private var colorScheme
+    let look: Look
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        content
-            .padding(7)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(shape.fill(colorScheme == .dark ? Color(white: 0.16).opacity(0.94) : Color.white.opacity(0.94)))
-            .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+        Group {
+            switch look {
+            case .color: colorWidget
+            case .mosaic: mosaicWidget
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
+    }
+
+    private var hue: Double {
+        switch kind {
+        case .small: 0.36
+        case .medium: 0.08
+        case .large: 0.57
+        }
+    }
+
+    private var colorWidget: some View {
+        PhotoTone(hue: hue, saturation: 0.5).field
+            .overlay(alignment: kind == .medium ? .trailing : .top) {
+                SketchPhoto(hue: hue)
+                    .modifier(PhotoFade(edges: kind == .medium ? .leading : .bottom))
+                    .frame(width: kind == .medium ? 66 : nil, height: kind == .medium ? nil : kind == .small ? 34 : 62)
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    SketchLine(width: kind == .small ? 34 : 50, height: 4)
+                    SketchLine(width: kind == .small ? 22 : 38, height: 4)
+                    if kind == .large {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach([60.0, 72, 52], id: \.self) { SketchLine(width: $0, height: 2.5) }
+                        }
+                        .opacity(0.55)
+                        .padding(.top, 6)
+                    }
+                }
+                .foregroundStyle(.white.opacity(0.92))
+                .padding(8)
+            }
     }
 
     @ViewBuilder
-    private var content: some View {
+    private var mosaicWidget: some View {
         switch kind {
         case .small:
-            VStack(alignment: .leading, spacing: 4) {
-                header(.red)
-                picture(.red)
-                line(width: 30)
+            VStack(spacing: 0) {
+                SketchPhoto(hue: hue)
+                lines([32, 20], .white, on: .block)
             }
         case .medium:
-            VStack(alignment: .leading, spacing: 4) {
-                header(.purple)
-                row(.purple)
-                row(.orange)
+            HStack(spacing: 0) {
+                SketchPhoto(hue: hue)
+                    .frame(width: 44)
+                lines([48, 34, 44], .primary, on: .tile)
+                    .frame(maxHeight: .infinity)
+                    .background(MosaicFill(surface: .tile))
             }
         case .large:
-            VStack(alignment: .leading, spacing: 5) {
-                header(.indigo)
-                picture(.indigo)
-                    .frame(height: 38)
-                row(.red)
-                row(.teal)
-                row(.orange)
+            VStack(spacing: 1.5) {
+                VStack(spacing: 0) {
+                    lines([60, 44], .white, on: .block)
+                    SketchPhoto(hue: hue)
+                }
+                HStack(spacing: 1.5) {
+                    ForEach([0.97, 0.36], id: \.self) { hue in
+                        VStack(spacing: 0) {
+                            SketchPhoto(hue: hue)
+                            lines([34], .primary, on: .tile)
+                        }
+                    }
+                }
+                .frame(height: 38)
             }
+            .background(MosaicFill(surface: .gap))
         }
     }
 
-    private func header(_ color: Color) -> some View {
-        HStack(spacing: 3) {
-            Circle()
-                .fill(color)
-                .frame(width: 5, height: 5)
-            Capsule()
-                .fill(.primary.opacity(0.35))
-                .frame(width: 22, height: 4)
+    private func lines(_ widths: [CGFloat], _ color: Color, on surface: MosaicSurface) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(widths, id: \.self) { SketchLine(width: $0, height: 3.5) }
         }
-    }
-
-    private func picture(_ color: Color) -> some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(color.gradient.opacity(0.8))
-    }
-
-    private func row(_ color: Color) -> some View {
-        HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(color.gradient.opacity(0.8))
-                .frame(width: 16, height: 12)
-            VStack(alignment: .leading, spacing: 3) {
-                line(width: 66)
-                line(width: 42)
-            }
-        }
-    }
-
-    private func line(width: CGFloat) -> some View {
-        Capsule()
-            .fill(.primary.opacity(0.2))
-            .frame(width: width, height: 3)
+        .foregroundStyle(color.opacity(0.8))
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(MosaicFill(surface: surface))
     }
 }
 

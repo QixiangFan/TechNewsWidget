@@ -1,42 +1,52 @@
 import SwiftUI
 
-/// Gray stand-ins for the hero and the first cards, with a sheen sweeping across while headlines load.
-struct MagazineSkeleton: View {
-    let columns: [GridItem]
+// Stand-ins for the stories, with a sheen sweeping across while headlines load.
 
+/// The lead story's lines of text on the color field.
+struct HeroTextSkeleton: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 26) {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.quaternary)
-                .aspectRatio(2.35, contentMode: .fit)
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
-                ForEach(0..<6, id: \.self) { _ in
-                    CardSkeleton()
-                }
-            }
+        VStack(alignment: .leading, spacing: 16) {
+            line(width: 130, height: 11)
+            line(width: 420, height: 30)
+            line(width: 300, height: 30)
+            line(width: 380, height: 12)
         }
         .shimmering()
-        .accessibilityLabel(Text("Loading"))
+        .accessibilityHidden(true)
+    }
+
+    private func line(width: CGFloat, height: CGFloat) -> some View {
+        Capsule().fill(.white.opacity(0.12)).frame(width: width, height: height)
     }
 }
 
-private struct CardSkeleton: View {
+struct CardSkeleton: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Rectangle()
-                .fill(.quaternary)
-                .aspectRatio(16 / 9, contentMode: .fit)
-            VStack(alignment: .leading, spacing: 9) {
-                Capsule().fill(.quaternary).frame(width: 96, height: 9)
-                Capsule().fill(.quaternary).frame(height: 12)
-                Capsule().fill(.quaternary).frame(width: 170, height: 12)
-                Capsule().fill(.quaternary.opacity(0.6)).frame(height: 9).padding(.top, 4)
-                Capsule().fill(.quaternary.opacity(0.6)).frame(width: 130, height: 9)
-            }
-            .padding(15)
+        VStack(alignment: .leading, spacing: 11) {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .aspectRatio(1.72, contentMode: .fit)
+            Capsule().frame(height: 12)
+            Capsule().frame(width: 90, height: 9)
         }
-        .background(Color.card)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .foregroundStyle(.primary.opacity(0.08))
+    }
+}
+
+struct MosaicSkeleton: View {
+    let columnCount: Int
+    let leadHeight: CGFloat
+
+    var body: some View {
+        VStack(spacing: MosaicWindow.gap) {
+            MosaicFill(surface: .block)
+                .frame(height: leadHeight)
+            HStack(spacing: MosaicWindow.gap) {
+                ForEach(0..<columnCount, id: \.self) { _ in MosaicFill(surface: .tile) }
+            }
+            .frame(height: 280)
+        }
+        .shimmering()
+        .accessibilityLabel(Text("Loading"))
     }
 }
 
@@ -56,7 +66,7 @@ private struct Shimmer: ViewModifier {
             .overlay {
                 if !reduceMotion {
                     GeometryReader { proxy in
-                        LinearGradient(colors: [.clear, .white.opacity(0.35), .clear], startPoint: .leading,
+                        LinearGradient(colors: [.clear, .white.opacity(0.18), .clear], startPoint: .leading,
                                        endPoint: .trailing)
                             .frame(width: proxy.size.width * 0.45)
                             .offset(x: (phase * 1.45 - 0.45) * proxy.size.width)
@@ -70,25 +80,5 @@ private struct Shimmer: ViewModifier {
                     phase = 1
                 }
             }
-    }
-}
-
-/// Fades and lifts a card into place, one after another in reading order.
-struct Reveal: ViewModifier {
-    let index: Int
-    let isShown: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(isShown ? 1 : 0)
-            .offset(y: isShown || reduceMotion ? 0 : 22)
-            .scaleEffect(isShown || reduceMotion ? 1 : 0.98, anchor: .top)
-            .animation(
-                reduceMotion
-                    ? .easeOut(duration: 0.2)
-                    : .spring(response: 0.6, dampingFraction: 0.85).delay(Double(min(index, 12)) * 0.04),
-                value: isShown)
     }
 }

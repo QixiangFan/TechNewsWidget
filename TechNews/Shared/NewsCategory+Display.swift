@@ -39,23 +39,13 @@ extension NewsCategory {
         case .github: "chevron.left.forwardslash.chevron.right"
         }
     }
-
-    /// Tints the category's symbol, the selected tab and the widget's background wash.
-    var accentColor: Color {
-        switch self {
-        case .all: .indigo
-        case .ai: .blue
-        case .chinese: .red
-        case .english: .purple
-        case .hackerNews: .orange
-        case .github: .indigo
-        }
-    }
 }
 
 extension NewsTopic {
     /// Colors the built-in categories don't use.
     static let palette: [Color] = [.teal, .pink, .green, .brown, .cyan]
+    /// The same colors for `NewsSection.tone`.
+    static let hues = [0.49, 0.95, 0.37, 0.08, 0.54]
 
     var accentColor: Color { Self.palette[abs(color) % Self.palette.count] }
     var symbolName: String { symbol ?? "number" }
@@ -85,11 +75,9 @@ extension NewsSection {
         }
     }
 
-    var accentColor: Color {
-        switch self {
-        case let .category(category): category.accentColor
-        case let .topic(topic): topic.accentColor
-        }
+    /// The same symbol drawn in lines, for places without color.
+    var outlineSymbolName: String {
+        symbolName.replacingOccurrences(of: ".fill", with: "")
     }
 
     /// Hacker News is a ranking and has no pictures, so its stories show their position instead.

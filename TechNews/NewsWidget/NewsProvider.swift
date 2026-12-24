@@ -24,6 +24,7 @@ struct NewsEntry: TimelineEntry {
     let position: Int
     let page: Int
     let pageCount: Int
+    var look = Look.standard
     /// Sample content (widget gallery), drawn redacted.
     var isPlaceholder = false
     /// Shown when there are no `items`.
@@ -169,7 +170,7 @@ struct NewsProvider: AppIntentTimelineProvider {
                            translations: [String: String], family: WidgetFamily, date: Date) -> NewsEntry {
         let allItems = news.items
         let items = shownStories(news, settings: settings, translations: translations)
-        let perPage = family.headlinesPerPage(style: style)
+        let perPage = family.headlinesPerPage(style: style, look: settings.look)
         let pageCount = max(1, (items.count + perPage - 1) / perPage)
         let position = PageStore.position(for: section.id)
         // Wraps in both directions: position -1 is the last page.
@@ -186,6 +187,7 @@ struct NewsProvider: AppIntentTimelineProvider {
             position: position,
             page: page,
             pageCount: pageCount,
+            look: settings.look,
             emptyReason: Self.emptyReason(of: news, section: section, settings: settings)
         )
     }
@@ -245,17 +247,18 @@ struct NewsProvider: AppIntentTimelineProvider {
         return (translations, ranOutOfTime)
     }
 
-    /// The large sizes open with a wide lead picture, which needs a sharper copy.
+    /// The picture of the lead story runs from edge to edge, which needs a sharper copy in all sizes but the small one.
     private static func leadItemIDs(of entry: NewsEntry, family: WidgetFamily) -> Set<String> {
-        guard family == .systemLarge || family == .systemExtraLarge, let lead = entry.items.first else { return [] }
+        guard family != .systemSmall, let lead = entry.items.first else { return [] }
         return [lead.id]
     }
 }
 
 extension WidgetFamily {
-    /// Stories that fit on one page of each widget size (see `RichLayout` and `CompactLayout`).
-    func headlinesPerPage(style: StyleOption) -> Int {
+    /// Stories that fit on one page of each widget size (see `ColorPage`, `MosaicPage` and `HeadlineList`).
+    func headlinesPerPage(style: StyleOption, look: Look) -> Int {
         switch (style, self) {
+        case (.rich, .systemLarge) where look == .mosaic: 3
         case (.rich, .systemSmall): 1
         case (.rich, .systemMedium): 2
         case (.rich, .systemLarge): 4
@@ -315,9 +318,9 @@ extension NewsEntry {
     /// Layout-only content for placeholders, the widget gallery and Xcode previews.
     /// The titles are clearly marked as samples; they are never shown as real news.
     static func sample(for section: NewsSection, style: StyleOption, family: WidgetFamily,
-                       redacted: Bool = true) -> NewsEntry {
+                       redacted: Bool = true, look: Look = NewsSettings.load().look) -> NewsEntry {
         let sources = section.sources
-        let items = (0..<family.headlinesPerPage(style: style)).map { index in
+        let items = (0..<family.headlinesPerPage(style: style, look: look)).map { index in
             let source = sources[index % sources.count]
             let english = index.isMultiple(of: 2)
             return NewsItem(
@@ -343,6 +346,7 @@ extension NewsEntry {
             position: 0,
             page: 0,
             pageCount: 3,
+            look: look,
             isPlaceholder: redacted
         )
     }

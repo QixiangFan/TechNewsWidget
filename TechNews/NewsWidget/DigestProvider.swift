@@ -62,15 +62,16 @@ struct DigestProvider: TimelineProvider {
         NewsProvider.tidyCaches(settings: settings, now: now)
         guard let digest = await loadDigest(settings: settings, now: now) else {
             var news = NewsEntry(date: now, section: .category(.all), style: .rich, items: [], fetchedAt: nil, position: 0,
-                                 page: 0, pageCount: 1)
+                                 page: 0, pageCount: 1, look: settings.look)
             news.emptyReason = settings.sources(for: .category(.all)).isEmpty ? .sourcesOff : .noNews
             return (DigestEntry(date: now, news: news), true, false)
         }
         let stored = storedTranslations(digest, settings: settings)
         var news = makeNews(digest, settings: settings, translations: stored, date: now)
         let items = news.items
-        // The medium size shows no pictures.
-        async let thumbnails = family == .systemMedium ? [:] : thumbnailStore.thumbnails(for: items, leadItemIDs: [])
+        // The medium size shows no pictures; the large one opens with a wide one.
+        let leadItemIDs = Set(family == .systemLarge ? items.prefix(1).map(\.id) : [])
+        async let thumbnails = family == .systemMedium ? [:] : thumbnailStore.thumbnails(for: items, leadItemIDs: leadItemIDs)
         let (translations, ranOutOfTime) = await WidgetTranslation.translate(
             items, settings: settings, stored: stored, budget: translationBudget)
         if !translations.isEmpty {
@@ -82,15 +83,12 @@ struct DigestProvider: TimelineProvider {
         return (DigestEntry(date: now, news: news), false, ranOutOfTime)
     }
 
-    /// Today's digest, picked now if this is the first time it is needed today and there is news from today.
+    /// Today's digest, after downloading today's news if this is the first time it is needed today.
     private func loadDigest(settings: NewsSettings, now: Date) async -> DailyDigest? {
         if let digest = store.current(now: now) { return digest }
-        let sources = settings.sources(for: .category(.all))
-        let dayStart = DailyDigest.day(of: now).start
-        _ = await library.refresh(sources, every: settings.refreshInterval.seconds, requestedAt: dayStart, now: now)
-        let news = library.list(from: sources, including: settings.shows, now: now)
-        guard let fetchedAt = news.fetchedAt, fetchedAt >= dayStart else { return nil }
-        return store.current(pickingFrom: news, now: now)
+        _ = await library.refresh(settings.sources(for: .category(.all)), every: settings.refreshInterval.seconds,
+                                  requestedAt: DailyDigest.day(of: now).start, now: now)
+        return TodaysDigest.current(settings: settings, now: now)
     }
 
     /// The digest's stories, without those that the settings hide since it was picked. A story counts as read when it
@@ -99,8 +97,8 @@ struct DigestProvider: TimelineProvider {
         let items = digest.items.map { $0.translated(using: translations) }.filter(settings.shows)
         return NewsEntry(
             date: date, section: .category(.all), style: .rich, items: items,
-            readIDs: digest.readIDs.union(settings.dimsReadStories ? ReadStore.shared.readIDs(of: items) : []),
-            fetchedAt: digest.start, position: 0, page: 0, pageCount: 1)
+            readIDs: TodaysDigest.readIDs(of: items, in: digest, settings: settings),
+            fetchedAt: digest.start, position: 0, page: 0, pageCount: 1, look: settings.look)
     }
 
     private func storedTranslations(_ digest: DailyDigest, settings: NewsSettings) -> [String: String] {
@@ -110,8 +108,8 @@ struct DigestProvider: TimelineProvider {
 
 extension DigestEntry {
     /// Layout-only content for the widget gallery and previews, with the first `readCount` stories read.
-    static func sample(readCount: Int = 0, redacted: Bool = true) -> DigestEntry {
-        var news = NewsEntry.sample(for: .category(.all), style: .headlines, family: .systemMedium, redacted: redacted)
+    static func sample(readCount: Int = 0, redacted: Bool = true, look: Look = NewsSettings.load().look) -> DigestEntry {
+        var news = NewsEntry.sample(for: .category(.all), style: .headlines, family: .systemMedium, redacted: redacted, look: look)
         news.items = Array(news.items.prefix(DailyDigest.storyCount))
         news.readIDs = Set(news.items.prefix(readCount).map(\.id))
         return DigestEntry(date: Date(), news: news)

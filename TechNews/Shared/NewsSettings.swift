@@ -16,7 +16,9 @@ nonisolated struct NewsSettings {
         static let storyOrder = "storyOrder"
         /// Set by ⌘R and "Update Now": caches downloaded before this date are downloaded again.
         static let refreshRequestedAt = "refreshRequestedAt"
-        /// The main window's light or dark look (app only).
+        /// How the window and the widgets look (`Look`).
+        static let look = "look"
+        /// Whether the main window is light or dark (app only).
         static let appearance = "appearance"
         /// Whether stories in the other language are shown translated (see `StoryTranslation`), in the widgets
         /// and the window. On unless turned off.
@@ -30,6 +32,7 @@ nonisolated struct NewsSettings {
         static let lastUpdateCheck = "lastUpdateCheck"
     }
 
+    var look: Look
     var refreshInterval: RefreshInterval
     var hiddenSourceIDs: Set<String>
     var mutedWords: [String]
@@ -41,6 +44,7 @@ nonisolated struct NewsSettings {
 
     static func load(from defaults: UserDefaults = AppGroup.defaults) -> NewsSettings {
         NewsSettings(
+            look: defaults.string(forKey: Key.look).flatMap(Look.init) ?? .standard,
             refreshInterval: RefreshInterval(rawValue: defaults.integer(forKey: Key.refreshInterval)) ?? .standard,
             hiddenSourceIDs: Set(lines(defaults.string(forKey: Key.hiddenSources) ?? "")),
             mutedWords: lines(defaults.string(forKey: Key.mutedWords) ?? ""),

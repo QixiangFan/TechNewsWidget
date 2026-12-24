@@ -2,114 +2,95 @@ import AppKit
 import NewsKit
 import SwiftUI
 
-/// Main window: a magazine front page for the selected category or topic, with a masthead, tabs
-/// that stay pinned while scrolling, a hero story and a grid of cards. Refresh also reloads the widgets.
+/// Main window: today's digest, a category or one of the user's topics, in the look chosen in Settings (`ColorWindow`
+/// or `MosaicWindow`). Refresh also reloads the widgets.
 /// The most important stories come first unless Settings ask for one source after another.
 /// Stories that mention a muted word are left out. The window shares its news with the widgets
 /// (see `NewsLibrary`) and downloads headlines again once they are older than the refresh interval chosen in Settings.
 /// Stories in the other language show their translation, with the original title under it
 /// (see `StoryTranslation`). Stories opened here or in a widget are dimmed (see `ReadingHistory`). The first time
-/// TechNews opens, the welcome sheet explains how to add a widget, and the status bar points to a newer release when
+/// TechNews opens, the welcome sheet explains how to add a widget, and `StatusLine` points to a newer release when
 /// `UpdateChecker` finds one.
 struct ContentView: View {
+    @AppStorage(NewsSettings.Key.look, store: AppGroup.defaults) private var look = Look.standard
     @AppStorage(NewsSettings.Key.mutedWords, store: AppGroup.defaults) private var mutedWords = ""
     @AppStorage(NewsSettings.Key.refreshInterval, store: AppGroup.defaults) private var refreshInterval = RefreshInterval.standard
     @AppStorage(NewsSettings.Key.storyOrder, store: AppGroup.defaults) private var storyOrder = StoryOrder.standard
     @AppStorage(NewsSettings.Key.translatesStories, store: AppGroup.defaults) private var translatesStories = true
     @AppStorage(WelcomeView.shownKey) private var welcomeShown = false
     @AppStorage(NewsSettings.Key.topics, store: AppGroup.defaults) private var storedTopics = ""
-    @Environment(\.openSettings) private var openSettings
-    /// `NewsSection.id` of the selected tab.
-    @State private var selectedID = NewsSection.category(.all).id
+    /// `WindowPage.id` of the page shown.
+    @State private var selectedID = WindowPage.section(.category(.all)).id
     @State private var results: [NewsSection: NewsList] = [:]
     @State private var loadingSection: NewsSection?
     /// Translations of the stories shown so far, keyed by original text.
     @State private var translations: [String: String] = [:]
-    /// The tab whose cards have played their entrance animation.
-    @State private var revealedID: String?
+    @State private var topicCounts: [String: Int] = [:]
+    /// See `ColorWindow`.
+    @State private var isAtTop = true
 
     private let library = NewsLibrary.shared
     private let history = ReadingHistory.shared
-    private static let margin: CGFloat = 32
-    private static let topID = "top"
-    private let columns = [GridItem(.adaptive(minimum: 250, maximum: 420), spacing: 20, alignment: .top)]
 
-    private var sections: [NewsSection] {
-        NewsCategory.allCases.map(NewsSection.category) + NewsTopic.decode(storedTopics).map(NewsSection.topic)
+    private var pages: [WindowPage] {
+        [.digest] + NewsCategory.allCases.map { .section(.category($0)) }
+            + NewsTopic.decode(storedTopics).map { .section(.topic($0)) }
     }
 
-    /// What the selected tab shows; the first tab after the selected topic was deleted.
-    private var section: NewsSection {
-        sections.first { $0.id == selectedID } ?? .category(.all)
+    /// Everything after the topic shown was deleted.
+    private var page: WindowPage {
+        pages.first { $0.id == selectedID } ?? .section(.category(.all))
     }
 
     var body: some View {
-        let section = section
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    Masthead()
-                        .padding(.horizontal, Self.margin)
-                        .padding(.top, 8)
-                        .padding(.bottom, 10)
-                        .id(Self.topID)
-                    Section {
-                        content
-                            .padding(.horizontal, Self.margin)
-                            .padding(.top, 16)
-                            .padding(.bottom, 32)
-                    } header: {
-                        CategoryBar(sections: sections, selection: Binding(get: { section.id }, set: { selectedID = $0 }))
-                            .padding(.horizontal, Self.margin - 6)
-                            .padding(.vertical, 10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.canvas)
+        let page = page
+        Group {
+            switch look {
+            case .color: ColorWindow(model: model, isAtTop: $isAtTop)
+            case .mosaic: MosaicWindow(model: model)
+            }
+        }
+        .toolbar {
+            if look == .color, #available(macOS 26.0, *) {
+                // Keeps the buttons at the right, clear of the tabs.
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+            }
+            // Over the sidebar in the mosaic, so nothing covers the photos.
+            plainItem(placement: look == .mosaic ? .navigation : .primaryAction) {
+                RefreshButton(isLoading: loadingSection != nil) {
+                    Task { await refresh() }
+                }
+            }
+            if look == .color {
+                plainItem(placement: .primaryAction) {
+                    SettingsLink {
+                        Label("Settings", systemImage: "gearshape")
                     }
                 }
             }
-            .onChange(of: section.id) {
-                withAnimation(.smooth) {
-                    proxy.scrollTo(Self.topID, anchor: .top)
-                }
-            }
         }
-        .background(Color.canvas)
-        // Covers the toolbar, so stories end at the category bar instead of scrolling on behind the toolbar.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            Color.clear
-                .frame(height: 0)
-                .background(Color.canvas, ignoresSafeAreaEdges: .top)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { refreshButton }
-            ToolbarItem(placement: .primaryAction) {
-                SettingsLink {
-                    Label("Settings", systemImage: "gearshape")
-                }
-            }
-        }
-        .frame(minWidth: 720, minHeight: 560)
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .toolbarColorScheme(look == .color && isAtTop ? .dark : nil, for: .windowToolbar)
+        .frame(minWidth: 760, minHeight: 560)
         .sheet(isPresented: Binding(get: { !welcomeShown }, set: { welcomeShown = !$0 })) {
             WelcomeView()
         }
-        .task(id: section) {
-            showCachedNews(of: section)
-            await load(section)
+        .task(id: page) {
+            history.reloadDigest()
+            showCachedNews(of: page.section)
+            await load(page)
             reloadReadStories()
-            // The new cards are laid out hidden first, then play their entrance.
-            try? await Task.sleep(for: .milliseconds(40))
-            revealedID = section.id
         }
-        .task(id: TranslationJob(section: section, fetchedAt: results[section]?.fetchedAt, isOn: translatesStories)) {
-            await translateStories(of: section)
+        .task(id: TranslationJob(page: page, fetchedAt: results[page.section]?.fetchedAt,
+                                 digestIDs: page == .digest ? history.digestItems?.map(\.id) : nil, isOn: translatesStories)) {
+            await translateStories(of: page)
         }
         .task {
             // Checked every minute rather than timed exactly, so the window also catches up after the Mac sleeps.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 if loadingSection == nil {
-                    await load(section)
+                    await load(self.page)
                 }
                 reloadReadStories()
             }
@@ -120,135 +101,68 @@ struct ContentView: View {
         }
     }
 
+    /// A toolbar button without the glass that macOS 26 puts under it, white while it is over the lead story's photo.
+    @ToolbarContentBuilder
+    private func plainItem(placement: ToolbarItemPlacement, @ViewBuilder button: () -> some View) -> some ToolbarContent {
+        let isOnPhoto = look == .color && isAtTop
+        let button = button().foregroundStyle(isOnPhoto ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+        if #available(macOS 26.0, *) {
+            ToolbarItem(placement: placement) { button.buttonStyle(.plain).padding(.horizontal, 7) }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: placement) { button }
+        }
+    }
+
     // MARK: Content
 
-    @ViewBuilder
-    private var content: some View {
-        if let current = results[section] {
-            let words = NewsSettings.lines(mutedWords)
-            let stories = current.cards(in: storyOrder, translations: translatesStories ? translations : [:])
-                .filter { !$0.item.mentions(anyOf: words) }
-            if case let .topic(topic) = section, current.items.isEmpty, current.fetchedAt != nil {
-                ContentUnavailableView {
-                    Label("Nothing about \(topic.name) right now", systemImage: topic.symbolName)
-                } description: {
-                    Text("Stories appear here as soon as a title mentions one of the topic's words.")
-                } actions: {
-                    Button("Edit Topics…") {
-                        SettingsTab.open(.topics, with: openSettings)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 60)
-            } else if current.items.isEmpty {
-                ContentUnavailableView {
-                    Label("No headlines right now", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text("Check your network connection, then press Refresh.")
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 60)
-            } else if stories.isEmpty {
-                ContentUnavailableView {
-                    Label("Every story here is muted", systemImage: "eye.slash")
-                } description: {
-                    Text("Each of these headlines mentions one of your muted words.")
-                } actions: {
-                    Button("Edit Muted Words…") {
-                        SettingsTab.open(.content, with: openSettings)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 60)
-            } else {
-                magazine(stories)
-                    .id(section.id)
+    private var model: WindowModel {
+        var counts = topicCounts.mapValues { "\($0)" }
+        if let digest = history.digestItems, !digest.isEmpty {
+            counts[WindowPage.digest.id] = "\(history.digestReadIDs.count)/\(digest.count)"
+        }
+        return WindowModel(pages: pages, page: page, selection: $selectedID, content: content(of: page), counts: counts,
+                           news: results[page.section])
+    }
+
+    /// The page's stories in their order, before translating; nil while there is nothing to show yet.
+    private func items(of page: WindowPage) -> [NewsItem]? {
+        guard let news = results[page.section] else { return nil }
+        if page == .digest { return history.digestItems ?? [] }
+        return storyOrder.arrange(news.items, topStoryIDs: news.topStoryIDs)
+    }
+
+    private func content(of page: WindowPage) -> WindowModel.Content {
+        guard let items = items(of: page), !(page == .digest && items.isEmpty && loadingSection != nil) else { return .loading }
+        guard !items.isEmpty else {
+            if case let .section(.topic(topic)) = page, results[page.section]?.fetchedAt != nil {
+                return .nothing(.nothingOnTopic(topic))
             }
-        } else {
-            MagazineSkeleton(columns: columns)
+            return .nothing(.noNews)
         }
-    }
-
-    /// The first story with a photo leads; everything else follows in the grid, in order.
-    /// Each story keeps its index in the downloaded list, so ranks count muted stories too.
-    private func magazine(_ stories: [Card]) -> some View {
-        let hero = stories.first { $0.item.artwork == .photo } ?? stories[0]
-        let cards = stories.filter { $0.id != hero.id }
-        let isShown = revealedID == section.id
-        let reservesSummary = stories.contains { $0.item.summary != nil }
-        let reservesDetail = stories.contains { $0.item.detail != nil }
-        let reservesOriginal = stories.contains { $0.item.originalTitle != nil }
-        return VStack(alignment: .leading, spacing: 26) {
-            HeroCard(item: hero.item, showsSource: section.mixesSources, rank: rank(hero.index),
-                     isRead: history.isRead(hero.item))
-                .modifier(Reveal(index: 0, isShown: isShown))
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
-                ForEach(Array(cards.enumerated()), id: \.element.id) { position, card in
-                    StoryCard(item: card.item, showsSource: section.mixesSources, rank: rank(card.index),
-                              reservesSummary: reservesSummary, reservesDetail: reservesDetail,
-                              reservesOriginal: reservesOriginal, isRead: history.isRead(card.item))
-                        .modifier(Reveal(index: position + 1, isShown: isShown))
-                        .scrollTransition(.animated(.smooth)) { content, phase in
-                            content
-                                .opacity(phase.isIdentity ? 1 : 0.55)
-                                .scaleEffect(phase.isIdentity ? 1 : 0.96)
-                        }
-                }
-            }
+        // Each story keeps its index in the downloaded list, so ranks count muted stories too.
+        let indices = Dictionary((results[page.section]?.items ?? []).enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let words = NewsSettings.lines(mutedWords)
+        let cards = items.enumerated().map { position, item in
+            let index = indices[item.id] ?? position
+            return Card(item: item.translated(using: translatesStories ? translations : [:]),
+                        rank: page != .digest && page.section.showsRanks ? index + 1 : nil,
+                        showsSource: page.section.mixesSources,
+                        isRead: page == .digest ? history.digestReadIDs.contains(item.id) : history.isRead(item))
         }
-    }
-
-    private func rank(_ index: Int) -> Int? {
-        section.showsRanks ? index + 1 : nil
-    }
-
-    // MARK: Chrome
-
-    private var refreshButton: some View {
-        Button {
-            Task { await refresh() }
-        } label: {
-            Label("Refresh", systemImage: "arrow.clockwise")
-                .spinning(loadingSection != nil)
-        }
-        .keyboardShortcut("r")
-        .disabled(loadingSection != nil)
-    }
-
-    @ViewBuilder
-    private var statusBar: some View {
-        if let current = results[section] {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(current.failedSourceIDs.isEmpty ? Color.green : Color.orange)
-                    .frame(width: 6, height: 6)
-                if let fetchedAt = current.fetchedAt {
-                    Text("Updated \(fetchedAt.formatted(date: .omitted, time: .shortened))")
-                }
-                if !current.failedSourceIDs.isEmpty {
-                    let names = current.failedSourceIDs.map { SourceStyle.name(for: $0) }
-                    Text("Couldn't reach \(names.formatted(.list(type: .and)))")
-                }
-                Spacer()
-                if let release = UpdateChecker.shared.newerRelease {
-                    UpdateNotice(release: release)
-                }
-            }
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 7)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
-        }
+        .filter { !$0.item.mentions(anyOf: words) }
+        return cards.isEmpty ? .nothing(.allMuted) : .stories(cards)
     }
 
     // MARK: Loading
 
     /// Downloads the category's sources when they are due, or all of them when `requestedAt` says so, and shows
     /// what is there. The widgets show the same news, so they are told about a download.
-    private func load(_ section: NewsSection, requestedAt: Date? = nil) async {
+    private func load(_ page: WindowPage, requestedAt: Date? = nil) async {
+        let section = page.section
         let sources = section.sources
+        // The digest needs news from today, however long the others may wait.
+        let requestedAt = requestedAt ?? (page == .digest && history.digestItems == nil ? DailyDigest.day(of: .now).start : nil)
         let interval = refreshInterval.seconds
         guard library.isDue(sources, every: interval, requestedAt: requestedAt) else {
             showCachedNews(of: section)
@@ -280,21 +194,32 @@ struct ContentView: View {
 
     /// Picks up the stories of the shown category that were opened, also in the widgets.
     private func reloadReadStories() {
-        history.reload(among: results[section]?.items ?? [])
+        history.reload(among: results[page.section]?.items ?? [])
+        history.reloadDigest()
+        countStories()
+    }
+
+    /// How many stories each topic has, for the sidebar.
+    private func countStories() {
+        let topics = NewsTopic.decode(storedTopics).map(NewsSection.topic)
+        guard !topics.isEmpty else { return }
+        topicCounts = Dictionary(uniqueKeysWithValues: topics.map {
+            ($0.id, library.list(from: $0.sources, including: $0.includes).items.count)
+        })
     }
 
     private func refresh() async {
-        // The widgets then download only the sources this category doesn't have.
+        // The widgets then download only the sources this page doesn't have.
         let now = Date()
-        await load(section, requestedAt: now)
+        await load(page, requestedAt: now)
         WidgetReloader.refreshNow(requestedAt: now)
     }
 
-    /// Shows the stored translations of the category's stories at once, then translates the others a few at a
+    /// Shows the stored translations of the page's stories at once, then translates the others a few at a
     /// time, in the order the stories are shown, and stores them so the widgets don't translate them again.
-    private func translateStories(of section: NewsSection) async {
-        guard translatesStories, let current = results[section] else { return }
-        let texts = current.cards(in: storyOrder).flatMap(\.item.translatableTexts)
+    private func translateStories(of page: WindowPage) async {
+        guard translatesStories, let items = items(of: page) else { return }
+        let texts = items.flatMap(\.translatableTexts)
         translations.merge(TranslationStore.shared.translations(for: texts)) { $1 }
         guard #available(macOS 26.4, *) else { return }
         let missing = texts.filter {
@@ -313,75 +238,12 @@ struct ContentView: View {
     }
 }
 
-/// The status bar's link to a newer release of TechNews.
-private struct UpdateNotice: View {
-    let release: UpdateChecker.Release
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        Button {
-            openURL(release.page)
-        } label: {
-            Label("Version \(release.version) is available · Download", systemImage: "arrow.down.circle.fill")
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.tint)
-        .linkPointer()
-    }
-}
-
-/// Today's date over the paper's name, like the top of a front page.
-private struct Masthead: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                .font(.system(size: 11, weight: .bold))
-                .textCase(.uppercase)
-                .kerning(1.5)
-                .foregroundStyle(.secondary)
-            Text("Tech Headlines")
-                .font(.system(size: 36, weight: .black, design: .serif))
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private extension NewsList {
-    /// The stories as cards in `order`, showing the translations in `translations`. Each card keeps its index in
-    /// the downloaded list.
-    func cards(in order: StoryOrder, translations: [String: String] = [:]) -> [Card] {
-        let indices = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return order.arrange(items, topStoryIDs: topStoryIDs).map {
-            Card(index: indices[$0.id] ?? 0, item: $0.translated(using: translations))
-        }
-    }
-}
-
-/// What the window translates: the stories of one download of a category, while translating is on.
+/// What the window translates: the stories of one download, while translating is on.
 private struct TranslationJob: Equatable {
-    let section: NewsSection
+    let page: WindowPage
     let fetchedAt: Date?
+    let digestIDs: [String]?
     let isOn: Bool
-}
-
-private struct Card: Identifiable {
-    let index: Int
-    let item: NewsItem
-
-    var id: String { item.id }
-}
-
-extension View {
-    /// Spins the refresh arrow while loading (macOS 15 and later; earlier versions pulse it).
-    @ViewBuilder
-    func spinning(_ isActive: Bool) -> some View {
-        if #available(macOS 15.0, *) {
-            symbolEffect(.rotate, isActive: isActive)
-        } else {
-            symbolEffect(.pulse, isActive: isActive)
-        }
-    }
 }
 
 #Preview {
